@@ -1,0 +1,238 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Device",
+        "data": {
+          "name": "Name",
+          "icon": "Icon",
+          "power_entity": "Power sensor",
+          "threshold": "Minimum power of a run",
+          "end_delay": "Pause that ends a run",
+          "shortest_run": "Shortest run",
+          "planning": "Find the cheapest start"
+        },
+        "data_description": {
+          "name": "Such as the name of the appliance",
+          "icon": "Shown on the card",
+          "power_entity": "Shows how much power the device draws right now",
+          "threshold": "The device is running when it draws at least this much. Choose a value above what it draws when idle or after a finished run.",
+          "end_delay": "A run is over when the power has stayed below the minimum for this long. Choose a time longer than the pauses within a run.",
+          "shortest_run": "Anything shorter than this is not counted as a run",
+          "planning": "Turn this off for a device that you only want to follow. It is then left out of the card."
+        },
+        "sections": {
+          "own_status": {
+            "name": "The device's own information",
+            "description": "For a device that tells Home Assistant what it is doing",
+            "data": {
+              "running_entity": "Whether the device is running",
+              "running_states": "States in which the device is running",
+              "program_entities": "The device's program"
+            },
+            "data_description": {
+              "running_entity": "Used instead of the minimum power, when the device has such an entity",
+              "running_states": "The states as they are in Home Assistant's developer tools. Leave empty if the entity is a binary sensor and on means running.",
+              "program_entities": "Entities whose states together tell the program, such as the program and the temperature. Without them you name the runs yourself on the card."
+            }
+          }
+        }
+      },
+      "price": {
+        "title": "Price of electricity",
+        "data": {
+          "price_entity": "Price sensor",
+          "price_unit": "Unit of the price",
+          "range_start": "Usual time, from",
+          "range_end": "Usual time, to"
+        },
+        "data_description": {
+          "price_entity": "A sensor that also has the coming prices in its attributes. Without it the runs have no costs and no cheapest start.",
+          "price_unit": "What the sensor gives the price of a kilowatt-hour in",
+          "range_start": "The time of day when you usually run the device. The cheapest start is looked for within it, and you can change the time on the card whenever you like. Leave empty to use all known prices."
+        }
+      }
+    },
+    "error": {
+      "required": "Fill in both times or neither",
+      "not_found": "The entity isn't available right now",
+      "unreadable_prices": "The sensor's coming prices can't be read"
+    },
+    "create_entry": {
+      "default": "The device was added, with the runs found in Home Assistant's history. The run cycle card's resource has now been added. Refresh your browser to make the card usable and visible in the card picker."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "menu_options": {
+          "device": "Device",
+          "price": "Price of electricity"
+        }
+      },
+      "device": {
+        "title": "Device",
+        "data": {
+          "icon": "Icon",
+          "power_entity": "Power sensor",
+          "threshold": "Minimum power of a run",
+          "end_delay": "Pause that ends a run",
+          "shortest_run": "Shortest run",
+          "planning": "Find the cheapest start"
+        },
+        "data_description": {
+          "icon": "Shown on the card",
+          "power_entity": "Shows how much power the device draws right now",
+          "threshold": "The device is running when it draws at least this much. Choose a value above what it draws when idle or after a finished run.",
+          "end_delay": "A run is over when the power has stayed below the minimum for this long. Choose a time longer than the pauses within a run.",
+          "shortest_run": "Anything shorter than this is not counted as a run",
+          "planning": "Turn this off for a device that you only want to follow. It is then left out of the card."
+        },
+        "sections": {
+          "own_status": {
+            "name": "The device's own information",
+            "description": "For a device that tells Home Assistant what it is doing",
+            "data": {
+              "running_entity": "Whether the device is running",
+              "running_states": "States in which the device is running",
+              "program_entities": "The device's program"
+            },
+            "data_description": {
+              "running_entity": "Used instead of the minimum power, when the device has such an entity",
+              "running_states": "The states as they are in Home Assistant's developer tools. Leave empty if the entity is a binary sensor and on means running.",
+              "program_entities": "Entities whose states together tell the program, such as the program and the temperature. Without them you name the runs yourself on the card."
+            }
+          }
+        }
+      },
+      "price": {
+        "title": "Price of electricity",
+        "data": {
+          "price_entity": "Price sensor",
+          "price_unit": "Unit of the price",
+          "range_start": "Usual time, from",
+          "range_end": "Usual time, to"
+        },
+        "data_description": {
+          "price_entity": "A sensor that also has the coming prices in its attributes. Without it the runs have no costs and no cheapest start.",
+          "price_unit": "What the sensor gives the price of a kilowatt-hour in",
+          "range_start": "The time of day when you usually run the device. The cheapest start is looked for within it, and you can change the time on the card whenever you like. Leave empty to use all known prices."
+        }
+      }
+    },
+    "error": {
+      "required": "Fill in both times or neither",
+      "not_found": "The entity isn't available right now",
+      "unreadable_prices": "The sensor's coming prices can't be read"
+    }
+  },
+  "selector": {
+    "price_unit": {
+      "options": {
+        "currency": "Whole currency units, such as euros",
+        "hundredths": "Hundredths, such as cents"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "running": {
+        "name": "Running"
+      }
+    },
+    "event": {
+      "run": {
+        "name": "Run",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "started": "Started",
+              "finished": "Finished"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "program": {
+        "name": "Program"
+      }
+    },
+    "sensor": {
+      "run_count": {
+        "name": "Runs",
+        "unit_of_measurement": "runs"
+      },
+      "total_energy": {
+        "name": "Total energy"
+      },
+      "total_cost": {
+        "name": "Total cost"
+      },
+      "cheapest_start": {
+        "name": "Cheapest start",
+        "state_attributes": {
+          "problem": {
+            "name": "Problem",
+            "state": {
+              "no_program": "No program",
+              "no_prices": "Prices not known yet",
+              "too_short": "The program doesn't fit in the time"
+            }
+          }
+        }
+      },
+      "cheapest_cost": {
+        "name": "Cheapest cost"
+      },
+      "cost_now": {
+        "name": "Cost if started now"
+      },
+      "run_end": {
+        "name": "Run ends"
+      }
+    }
+  },
+  "exceptions": {
+    "no_device": {
+      "message": "The device was not found, or it isn't in use"
+    },
+    "unknown_program": {
+      "message": "The device has no program named {program}"
+    },
+    "no_program": {
+      "message": "The device has no named program yet"
+    },
+    "no_prices": {
+      "message": "The prices of that time are not known yet"
+    },
+    "too_short": {
+      "message": "The program doesn't fit in the time given"
+    }
+  },
+  "services": {
+    "find_cheapest_start": {
+      "name": "Find the cheapest start",
+      "description": "Tells when starting a program is cheapest and what it costs",
+      "fields": {
+        "config_entry_id": {
+          "name": "Device",
+          "description": "The device to start"
+        },
+        "program": {
+          "name": "Program",
+          "description": "The name of the program. Without it the chosen program is used."
+        },
+        "earliest": {
+          "name": "Earliest start",
+          "description": "The program is started at this time at the earliest"
+        },
+        "ready_by": {
+          "name": "Ready by",
+          "description": "The program is finished by this time"
+        }
+      }
+    }
+  }
+}

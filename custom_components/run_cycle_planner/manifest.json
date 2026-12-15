@@ -1,0 +1,22 @@
+{
+  "domain": "run_cycle_planner",
+  "name": "Run cycle planner",
+  "after_dependencies": [
+    "recorder"
+  ],
+  "codeowners": [
+    "@jesmak"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http",
+    "lovelace",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/jesmak/run_cycle_planner",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/jesmak/run_cycle_planner/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

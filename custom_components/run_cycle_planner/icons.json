@@ -1,0 +1,23 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "running": { "default": "mdi:progress-clock" }
+    },
+    "event": {
+      "run": { "default": "mdi:flag-checkered" }
+    },
+    "select": {
+      "program": { "default": "mdi:playlist-play" }
+    },
+    "sensor": {
+      "cheapest_cost": { "default": "mdi:cash-clock" },
+      "cheapest_start": { "default": "mdi:clock-start" },
+      "cost_now": { "default": "mdi:cash-fast" },
+      "run_count": { "default": "mdi:counter" },
+      "run_end": { "default": "mdi:clock-end" }
+    }
+  },
+  "services": {
+    "find_cheapest_start": { "service": "mdi:clock-start" }
+  }
+}

@@ -1,0 +1,238 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Laite",
+        "data": {
+          "name": "Nimi",
+          "icon": "Kuvake",
+          "power_entity": "Tehoanturi",
+          "threshold": "Käynnissä olevan laitteen vähimmäisteho",
+          "end_delay": "Ajon päättävä tauko",
+          "shortest_run": "Lyhin ajo",
+          "planning": "Etsi halvin aloitusaika"
+        },
+        "data_description": {
+          "name": "Esimerkiksi kodinkoneen nimi",
+          "icon": "Näkyy kortilla",
+          "power_entity": "Näyttää, paljonko laite kuluttaa juuri nyt",
+          "threshold": "Laite on käynnissä, kun sen teho on vähintään tämän. Valitse arvo, joka on suurempi kuin laitteen kulutus lepotilassa tai valmistumisen jälkeen.",
+          "end_delay": "Ajo on päättynyt, kun teho on pysynyt näin kauan vähimmäistehon alla. Valitse aika, joka on pidempi kuin ajon aikaiset tauot.",
+          "shortest_run": "Tätä lyhyempää käyntiä ei lasketa ajoksi",
+          "planning": "Poista valinta, jos haluat vain seurata laitetta. Silloin se ei näy kortilla."
+        },
+        "sections": {
+          "own_status": {
+            "name": "Laitteen omat tiedot",
+            "description": "Laitteelle, joka kertoo tilansa Home Assistantille",
+            "data": {
+              "running_entity": "Tieto siitä, onko laite käynnissä",
+              "running_states": "Tilat, joissa laite on käynnissä",
+              "program_entities": "Laitteen ohjelma"
+            },
+            "data_description": {
+              "running_entity": "Käytetään vähimmäistehon sijasta, jos laitteella on tällainen entiteetti",
+              "running_states": "Tilat juuri sellaisina kuin ne näkyvät Home Assistantin kehittäjätyökaluissa. Jätä tyhjäksi, jos entiteetti on binäärianturi, joka on käynnin ajan päällä.",
+              "program_entities": "Entiteetit, joiden tilat yhdessä kertovat ohjelman, esimerkiksi ohjelma ja lämpötila. Ilman niitä nimeät ajot itse kortilla."
+            }
+          }
+        }
+      },
+      "price": {
+        "title": "Sähkön hinta",
+        "data": {
+          "price_entity": "Hinta-anturi",
+          "price_unit": "Hinnan yksikkö",
+          "range_start": "Tavallinen käyttöaika alkaa",
+          "range_end": "Tavallinen käyttöaika päättyy"
+        },
+        "data_description": {
+          "price_entity": "Anturi, jonka attribuuteissa ovat myös tulevat hinnat. Ilman sitä ajoille ei lasketa hintaa eikä halvinta aloitusaikaa.",
+          "price_unit": "Missä yksikössä anturi ilmoittaa kilowattitunnin hinnan",
+          "range_start": "Kellonaika, jolloin yleensä käytät laitetta. Halvin aloitusaika etsitään tältä väliltä, ja voit muuttaa väliä kortilla milloin vain. Jätä tyhjäksi, jos haluat käyttää kaikkia tunnettuja hintoja."
+        }
+      }
+    },
+    "error": {
+      "required": "Täytä molemmat ajat tai jätä molemmat tyhjiksi",
+      "not_found": "Entiteettiä ei ole juuri nyt saatavilla",
+      "unreadable_prices": "Anturin tulevia hintoja ei osata lukea"
+    },
+    "create_entry": {
+      "default": "Laite lisättiin, ja sen aiemmat ajot haettiin Home Assistantin historiasta. Ajoituskortin resurssi on nyt lisätty. Päivitä selain, jotta kortti on käytettävissä ja näkyy korttivalitsimessa."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Asetukset",
+        "menu_options": {
+          "device": "Laite",
+          "price": "Sähkön hinta"
+        }
+      },
+      "device": {
+        "title": "Laite",
+        "data": {
+          "icon": "Kuvake",
+          "power_entity": "Tehoanturi",
+          "threshold": "Käynnissä olevan laitteen vähimmäisteho",
+          "end_delay": "Ajon päättävä tauko",
+          "shortest_run": "Lyhin ajo",
+          "planning": "Etsi halvin aloitusaika"
+        },
+        "data_description": {
+          "icon": "Näkyy kortilla",
+          "power_entity": "Näyttää, paljonko laite kuluttaa juuri nyt",
+          "threshold": "Laite on käynnissä, kun sen teho on vähintään tämän. Valitse arvo, joka on suurempi kuin laitteen kulutus lepotilassa tai valmistumisen jälkeen.",
+          "end_delay": "Ajo on päättynyt, kun teho on pysynyt näin kauan vähimmäistehon alla. Valitse aika, joka on pidempi kuin ajon aikaiset tauot.",
+          "shortest_run": "Tätä lyhyempää käyntiä ei lasketa ajoksi",
+          "planning": "Poista valinta, jos haluat vain seurata laitetta. Silloin se ei näy kortilla."
+        },
+        "sections": {
+          "own_status": {
+            "name": "Laitteen omat tiedot",
+            "description": "Laitteelle, joka kertoo tilansa Home Assistantille",
+            "data": {
+              "running_entity": "Tieto siitä, onko laite käynnissä",
+              "running_states": "Tilat, joissa laite on käynnissä",
+              "program_entities": "Laitteen ohjelma"
+            },
+            "data_description": {
+              "running_entity": "Käytetään vähimmäistehon sijasta, jos laitteella on tällainen entiteetti",
+              "running_states": "Tilat juuri sellaisina kuin ne näkyvät Home Assistantin kehittäjätyökaluissa. Jätä tyhjäksi, jos entiteetti on binäärianturi, joka on käynnin ajan päällä.",
+              "program_entities": "Entiteetit, joiden tilat yhdessä kertovat ohjelman, esimerkiksi ohjelma ja lämpötila. Ilman niitä nimeät ajot itse kortilla."
+            }
+          }
+        }
+      },
+      "price": {
+        "title": "Sähkön hinta",
+        "data": {
+          "price_entity": "Hinta-anturi",
+          "price_unit": "Hinnan yksikkö",
+          "range_start": "Tavallinen käyttöaika alkaa",
+          "range_end": "Tavallinen käyttöaika päättyy"
+        },
+        "data_description": {
+          "price_entity": "Anturi, jonka attribuuteissa ovat myös tulevat hinnat. Ilman sitä ajoille ei lasketa hintaa eikä halvinta aloitusaikaa.",
+          "price_unit": "Missä yksikössä anturi ilmoittaa kilowattitunnin hinnan",
+          "range_start": "Kellonaika, jolloin yleensä käytät laitetta. Halvin aloitusaika etsitään tältä väliltä, ja voit muuttaa väliä kortilla milloin vain. Jätä tyhjäksi, jos haluat käyttää kaikkia tunnettuja hintoja."
+        }
+      }
+    },
+    "error": {
+      "required": "Täytä molemmat ajat tai jätä molemmat tyhjiksi",
+      "not_found": "Entiteettiä ei ole juuri nyt saatavilla",
+      "unreadable_prices": "Anturin tulevia hintoja ei osata lukea"
+    }
+  },
+  "selector": {
+    "price_unit": {
+      "options": {
+        "currency": "Kokonaisina, esimerkiksi euroina",
+        "hundredths": "Sadasosina, esimerkiksi sentteinä"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "running": {
+        "name": "Käynnissä"
+      }
+    },
+    "event": {
+      "run": {
+        "name": "Ajo",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "started": "Käynnistyi",
+              "finished": "Valmistui"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "program": {
+        "name": "Ohjelma"
+      }
+    },
+    "sensor": {
+      "run_count": {
+        "name": "Ajojen määrä",
+        "unit_of_measurement": "ajoa"
+      },
+      "total_energy": {
+        "name": "Energia yhteensä"
+      },
+      "total_cost": {
+        "name": "Kustannukset yhteensä"
+      },
+      "cheapest_start": {
+        "name": "Halvin aloitusaika",
+        "state_attributes": {
+          "problem": {
+            "name": "Este",
+            "state": {
+              "no_program": "Ei ohjelmaa",
+              "no_prices": "Hintoja ei ole vielä",
+              "too_short": "Ohjelma ei mahdu väliin"
+            }
+          }
+        }
+      },
+      "cheapest_cost": {
+        "name": "Hinta halvimpaan aikaan"
+      },
+      "cost_now": {
+        "name": "Hinta heti aloitettuna"
+      },
+      "run_end": {
+        "name": "Ajo päättyy"
+      }
+    }
+  },
+  "exceptions": {
+    "no_device": {
+      "message": "Laitetta ei löytynyt, tai se ei ole käytössä"
+    },
+    "unknown_program": {
+      "message": "Laitteella ei ole ohjelmaa {program}"
+    },
+    "no_program": {
+      "message": "Laitteella ei ole vielä nimettyä ohjelmaa"
+    },
+    "no_prices": {
+      "message": "Ajankohdan hintoja ei vielä tiedetä"
+    },
+    "too_short": {
+      "message": "Ohjelma ei mahdu annettuun väliin"
+    }
+  },
+  "services": {
+    "find_cheapest_start": {
+      "name": "Etsi halvin aloitusaika",
+      "description": "Kertoo, milloin ohjelma on halvinta käynnistää ja mitä se maksaa",
+      "fields": {
+        "config_entry_id": {
+          "name": "Laite",
+          "description": "Käynnistettävä laite"
+        },
+        "program": {
+          "name": "Ohjelma",
+          "description": "Ohjelman nimi. Ilman sitä käytetään valittua ohjelmaa."
+        },
+        "earliest": {
+          "name": "Aikaisin aloitusaika",
+          "description": "Ohjelma käynnistetään aikaisintaan tähän aikaan"
+        },
+        "ready_by": {
+          "name": "Valmis viimeistään",
+          "description": "Ohjelma on valmis viimeistään tähän aikaan"
+        }
+      }
+    }
+  }
+}

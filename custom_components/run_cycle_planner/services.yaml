@@ -1,0 +1,16 @@
+find_cheapest_start:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: run_cycle_planner
+    program:
+      selector:
+        text:
+    earliest:
+      selector:
+        time:
+    ready_by:
+      selector:
+        time:

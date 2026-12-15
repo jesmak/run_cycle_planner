@@ -1,0 +1,140 @@
+"""The websocket commands the card reads what isn't in the entities with, and edits the runs and the programs with."""
+
+from collections import Counter
+from collections.abc import Callable
+from typing import Any
+
+import voluptuous as vol
+from homeassistant.components import websocket_api
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+
+from .const import CONF_ICON, CONF_PRICE_ENTITY, CURVES_KEPT, DOMAIN
+from .controller import Controller
+
+
+@callback
+def async_register(hass: HomeAssistant) -> None:
+    """Register the commands."""
+    for command in (ws_devices, ws_device, ws_runs, ws_change_run, ws_rename_program):
+        websocket_api.async_register_command(hass, command)
+
+
+def _controller(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Controller | None:
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "No such device")
+        return None
+    return entry.runtime_data
+
+
+def _device(controller: Controller) -> dict[str, str | None]:
+    entry = controller.entry
+    return {"entry_id": entry.entry_id, "name": entry.title, "icon": entry.options.get(CONF_ICON)}
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/devices"})
+@callback
+def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Send the devices that are planned, which are the ones the card can show."""
+    controllers = [entry.runtime_data for entry in hass.config_entries.async_loaded_entries(DOMAIN)]
+    connection.send_result(msg["id"], [_device(controller) for controller in controllers if controller.planning])
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/device", vol.Required("entry_id"): str})
+@callback
+def ws_device(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Send a device's entities, prices and programs, and its run under way. Prices and costs are in the currency."""
+    if (controller := _controller(hass, connection, msg)) is None:
+        return
+    entry = controller.entry
+    prefix = f"{entry.entry_id}_"
+    entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    scale = controller.price_scale
+    connection.send_result(
+        msg["id"],
+        {
+            **_device(controller),
+            "entities": {entity.unique_id.removeprefix(prefix): entity.entity_id for entity in entities},
+            "currency": hass.config.currency,
+            "priced": CONF_PRICE_ENTITY in entry.options,
+            "prices": [[slot.isoformat(), round(price * scale, 6)] for slot, price in sorted(controller.prices.items())],
+            "ranges": [[start.isoformat(), end.isoformat()] for start, end in controller.default_ranges],
+            "programs": [
+                {"id": program, "name": name, "curve": [round(energy, 2) for energy in controller.curve_of(program) or []]}
+                for program, name in controller.plannable.items()
+            ],
+            "program": controller.chosen,
+            "reports_program": controller.reports_program,
+            "runs": len(controller.runs),
+            "run": _run_under_way(controller),
+        },
+    )
+
+
+def _run_under_way(controller: Controller) -> dict[str, Any] | None:
+    if (run := controller.run) is None:
+        return None
+    cost = controller.run_cost
+    return {
+        "start": run.start.isoformat(),
+        "program": run.program,
+        "program_name": controller.name_of(run.program),
+        "cost": None if cost is None else round(cost * controller.price_scale, 5),
+        "energy": round(sum(run.curve) / 1000, 4),
+        "curve": [round(energy, 2) for energy in run.curve],
+    }
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/runs", vol.Required("entry_id"): str})
+@callback
+def ws_runs(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Send a device's latest runs, the newest first, and all its programs with how many runs each has."""
+    if controller := _controller(hass, connection, msg):
+        counts = Counter(run.program for run in controller.runs)
+        runs = [run.as_dict() | {"curve": [round(wh, 2) for wh in run.curve or []]} for run in reversed(controller.runs[-CURVES_KEPT:])]
+        programs = [{"id": program, "name": name, "runs": counts[program]} for program, name in controller.programs.items()]
+        connection.send_result(msg["id"], {"runs": runs, "programs": programs})
+
+
+def _change(connection: websocket_api.ActiveConnection, msg: dict[str, Any], change: Callable[[], None]) -> None:
+    """Make the change, or tell why it can't be made."""
+    try:
+        change()
+    except ValueError as error:
+        connection.send_error(msg["id"], str(error), f"The change can't be made: {error}")
+    else:
+        connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/change_run",
+        vol.Required("entry_id"): str,
+        vol.Required("run_id"): str,
+        vol.Exclusive("program", "program"): vol.Any(None, str),
+        vol.Exclusive("new_program", "program"): str,
+        vol.Optional("ignored"): bool,
+    }
+)
+@callback
+def ws_change_run(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Give a run a program, or ignore it."""
+    if controller := _controller(hass, connection, msg):
+        _change(connection, msg, lambda: controller.change_run(msg["run_id"], msg))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/rename_program",
+        vol.Required("entry_id"): str,
+        vol.Required("program_id"): str,
+        vol.Required("name"): str,
+    }
+)
+@callback
+def ws_rename_program(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Change a program's name."""
+    if controller := _controller(hass, connection, msg):
+        _change(connection, msg, lambda: controller.rename_program(msg["program_id"], msg["name"]))
