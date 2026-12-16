@@ -85,6 +85,8 @@ export class RunCycleCard extends LitElement {
     @state() private tab: "runs" | "programs" = "runs";
     /** The run or the program whose settings are open in the history, and what went wrong changing it. */
     @state() private edited?: string;
+    /** The program whose removal waits for a second click. */
+    @state() private removing?: string;
     @state() private wrong?: string;
     @state() private narrow = false;
 
@@ -964,6 +966,7 @@ export class RunCycleCard extends LitElement {
         this.stopPlacing();
         this.dialog = undefined;
         this.edited = undefined;
+        this.removing = undefined;
         this.wrong = undefined;
     };
 
@@ -1029,6 +1032,7 @@ export class RunCycleCard extends LitElement {
 
     private edit(id: string | undefined): void {
         this.edited = this.edited === id ? undefined : id;
+        this.removing = undefined;
         this.wrong = undefined;
     }
 
@@ -1080,15 +1084,13 @@ export class RunCycleCard extends LitElement {
                                   : nothing
                           }
                           ${this.nameForm("", this.text("history.new_program"), (name) => change({ new_program: name }))} ${this.error()}
-                          <div class="look-pills">
-                              <button
-                                  type="button"
-                                  class="look-pill"
-                                  title=${this.text("history.ignore_hint")}
-                                  @click=${() => change({ ignored: !run.ignored })}
-                              >
-                                  ${this.text(run.ignored ? "history.take_back" : "history.ignore")}
-                              </button>
+                          <div class="actions">
+                              ${this.action(
+                                  run.ignored ? "mdi:undo" : "mdi:cancel",
+                                  this.text(run.ignored ? "history.take_back" : "history.ignore"),
+                                  () => change({ ignored: !run.ignored }),
+                                  { hint: this.text("history.ignore_hint") },
+                              )}
                           </div>
                       </div>`
                     : nothing
@@ -1113,12 +1115,34 @@ export class RunCycleCard extends LitElement {
                     open
                         ? html`<div class="edit">
                               ${this.nameForm(name, this.text("history.program_name"), (to) => this.change("rename_program", { program_id: id, name: to }))}
-                              ${this.error()}
+                              ${this.error()} ${this.removal(id, runs)}
                           </div>`
                         : nothing
                 }
             </div>`;
         });
+    }
+
+    /** Removing a program takes two clicks, as its runs' names can't be brought back. Cancel is first, where a double click lands. */
+    private removal(id: string, runs: number): TemplateResult {
+        const ask = (program?: string) => () => {
+            this.removing = program;
+        };
+        if (this.removing !== id) {
+            return html`<div class="actions">${this.action("mdi:delete-outline", this.text("history.remove"), ask(id))}</div>`;
+        }
+        const left = runs === 1 ? this.text("history.remove_hint_one") : this.text("history.remove_hint", { count: String(runs) });
+        return html`<div class="hint" role="status">${left}</div>
+            <div class="actions">
+                ${this.action("mdi:close", this.text("history.cancel"), ask())}
+                ${this.action("mdi:delete-outline", this.text("history.remove"), () => this.change("remove_program", { program_id: id }), { removes: true })}
+            </div>`;
+    }
+
+    private action(icon: string, label: string, act: () => void, { hint = "", removes = false } = {}): TemplateResult {
+        return html`<button type="button" class="action ${removes ? "removes" : ""}" title=${hint || nothing} @click=${act}>
+            <ha-icon icon=${icon}></ha-icon>${label}
+        </button>`;
     }
 
     private nameForm(value: string, label: string, save: (name: string) => void): TemplateResult {
@@ -1141,7 +1165,7 @@ export class RunCycleCard extends LitElement {
         this.wrong = undefined;
         try {
             await this.hass!.callWS!({ type: `${DOMAIN}/${command}`, entry_id: id, ...data });
-            this.edited = undefined;
+            this.edit(undefined);
             await Promise.all([this.readHistory(), id ? this.read(id) : undefined]);
         } catch (error) {
             this.wrong = (error as { code?: string })?.code === "name_in_use" ? "name_in_use" : "failed";

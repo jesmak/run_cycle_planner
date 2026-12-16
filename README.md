@@ -101,6 +101,8 @@ A run that isn't like the others, such as one that was interrupted, can be ignor
 left out of its program's average. A run cut by a break in the power readings, or by Home Assistant being off for long, is ignored by
 itself, and can be taken back.
 
+Removing a program leaves its runs in the list without a name. A program the device tells comes back with its next run.
+
 The totals count every run, ignored ones included, as the energy was used all the same. Every run is
 kept, but only the latest 200 are listed and have their curves.
 
@@ -169,7 +171,7 @@ sensors.
 
 While the device runs, the card shows when it is ready, what the run has cost so far and what all of it will cost.
 
-The clock button opens the runs and the programs, where runs are named and ignored, and programs renamed.
+The clock button opens the runs and the programs, where runs are named and ignored, and programs renamed and removed.
 
 <img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-runs-light.png#gh-light-mode-only" width="500" alt="The dishwasher's runs, each with its program, time, length, small load curve, cost and energy. One has no name yet, and an ignored one is greyed">
 <img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-runs-dark.png#gh-dark-mode-only" width="500" alt="The dishwasher's runs, each with its program, time, length, small load curve, cost and energy. One has no name yet, and an ignored one is greyed">

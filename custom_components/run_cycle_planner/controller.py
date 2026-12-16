@@ -335,6 +335,18 @@ class Controller:
         self._save()
         self._changed()
 
+    @callback
+    def remove_program(self, program: str) -> None:
+        """Remove a program, which leaves its runs without one."""
+        if program not in self.programs:
+            raise ValueError("not_found")
+        for run in (*self.runs, *([self.run] if self.run else [])):
+            if run.program == program:
+                run.program = None
+        self._learn()
+        self._save()
+        self._changed()
+
     def _free_name(self, program: str, name: str) -> str:
         if not (name := name.strip()):
             raise ValueError("no_name")

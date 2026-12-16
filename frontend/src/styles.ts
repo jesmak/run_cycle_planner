@@ -572,6 +572,34 @@ export const cardStyles = [
             font-size: 13px;
             font-weight: 500;
         }
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .action {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            height: 32px;
+            padding: 0 12px 0 10px;
+            border-radius: 8px;
+            background: color-mix(in srgb, var(--primary-text-color) 12%, transparent);
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .action ha-icon {
+            --mdc-icon-size: 18px;
+            line-height: 0;
+        }
+        .action.removes {
+            background: color-mix(in srgb, var(--error-color, #db4437) 15%, transparent);
+        }
+        .hint {
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--secondary-text-color);
+        }
         .wrong {
             font-size: 12px;
             line-height: 16px;
@@ -593,6 +621,12 @@ export const cardStyles = [
             }
             .look-pill:disabled:hover {
                 border-color: var(--divider-color);
+            }
+            .action:hover {
+                background: color-mix(in srgb, var(--primary-text-color) 20%, transparent);
+            }
+            .action.removes:hover {
+                background: color-mix(in srgb, var(--error-color, #db4437) 26%, transparent);
             }
             .save:hover {
                 filter: brightness(1.1);

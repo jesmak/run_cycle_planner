@@ -17,7 +17,7 @@ from .controller import Controller
 @callback
 def async_register(hass: HomeAssistant) -> None:
     """Register the commands."""
-    for command in (ws_devices, ws_device, ws_runs, ws_change_run, ws_rename_program):
+    for command in (ws_devices, ws_device, ws_runs, ws_change_run, ws_rename_program, ws_remove_program):
         websocket_api.async_register_command(hass, command)
 
 
@@ -138,3 +138,13 @@ def ws_rename_program(hass: HomeAssistant, connection: websocket_api.ActiveConne
     """Change a program's name."""
     if controller := _controller(hass, connection, msg):
         _change(connection, msg, lambda: controller.rename_program(msg["program_id"], msg["name"]))
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/remove_program", vol.Required("entry_id"): str, vol.Required("program_id"): str}
+)
+@callback
+def ws_remove_program(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Remove a program, but not its runs."""
+    if controller := _controller(hass, connection, msg):
+        _change(connection, msg, lambda: controller.remove_program(msg["program_id"]))

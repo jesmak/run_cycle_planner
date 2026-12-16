@@ -107,6 +107,26 @@ async def test_a_name_is_used_once_and_a_program_without_runs_goes(hass: HomeAss
     assert list(controller.programs.values()) == ["Normal"]
 
 
+async def test_a_removed_program_leaves_its_runs_unnamed(hass: HomeAssistant, device: Device, setup) -> None:
+    entry = await setup()
+    await device.run()
+    await device.run()
+    controller = entry.runtime_data
+    controller.change_run(controller.runs[0].id, NAMED)
+    controller.change_run(controller.runs[1].id, {"new_program": "Eco"})
+    normal, eco = (run.program for run in controller.runs)
+    controller.choose(normal)
+    device.power(1000)
+    await device.pass_time(3)
+    controller.choose(normal)
+    controller.remove_program(normal)
+    assert [run.program for run in controller.runs] == [None, eco]
+    assert controller.run.program is None
+    assert (controller.chosen, list(controller.programs)) == (eco, [eco])
+    with pytest.raises(ValueError, match="not_found"):
+        controller.remove_program(normal)
+
+
 async def test_the_device_tells_its_program(hass: HomeAssistant, device: Device, setup) -> None:
     device.set("sensor.program", "cotton")
     device.set("sensor.temperature", "unknown")
@@ -237,4 +257,6 @@ async def test_the_card_reads_and_changes(hass: HomeAssistant, device: Device, s
     assert data["entities"]["program"] == "select.dishwasher_program"
     answer = await _send("rename_program", entry_id=entry.entry_id, program_id=data["program"], name=" ")
     assert answer["error"]["code"] == "no_name"
+    assert (await _send("remove_program", entry_id=entry.entry_id, program_id=data["program"]))["success"]
+    assert (await _send("device", entry_id=entry.entry_id))["result"]["programs"] == []
     assert (await _send("device", entry_id="nothing"))["error"]["code"] == "not_found"

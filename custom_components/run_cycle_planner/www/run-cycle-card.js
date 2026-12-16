@@ -950,6 +950,10 @@ var en_default = {
     new_program: "New program",
     program_name: "The program's name",
     save: "Save",
+    remove: "Remove the program",
+    remove_hint: "The program's {count} runs stay in the list without a name",
+    remove_hint_one: "The program's run stays in the list without a name",
+    cancel: "Cancel",
     run_count: "{count} runs",
     run_count_one: "1 run",
     no_runs: "No runs yet",
@@ -1061,6 +1065,10 @@ var fi_default = {
     new_program: "Uusi ohjelma",
     program_name: "Ohjelman nimi",
     save: "Tallenna",
+    remove: "Poista ohjelma",
+    remove_hint: "Ohjelman {count} ajoa j\xE4\xE4v\xE4t luetteloon nime\xE4m\xE4tt\xF6min\xE4",
+    remove_hint_one: "Ohjelman ajo j\xE4\xE4 luetteloon nime\xE4m\xE4tt\xF6m\xE4n\xE4",
+    cancel: "Peruuta",
     run_count: "{count} ajoa",
     run_count_one: "1 ajo",
     no_runs: "Ei viel\xE4 ajoja",
@@ -2554,6 +2562,34 @@ var cardStyles = [
             font-size: 13px;
             font-weight: 500;
         }
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .action {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            height: 32px;
+            padding: 0 12px 0 10px;
+            border-radius: 8px;
+            background: color-mix(in srgb, var(--primary-text-color) 12%, transparent);
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .action ha-icon {
+            --mdc-icon-size: 18px;
+            line-height: 0;
+        }
+        .action.removes {
+            background: color-mix(in srgb, var(--error-color, #db4437) 15%, transparent);
+        }
+        .hint {
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--secondary-text-color);
+        }
         .wrong {
             font-size: 12px;
             line-height: 16px;
@@ -2575,6 +2611,12 @@ var cardStyles = [
             }
             .look-pill:disabled:hover {
                 border-color: var(--divider-color);
+            }
+            .action:hover {
+                background: color-mix(in srgb, var(--primary-text-color) 20%, transparent);
+            }
+            .action.removes:hover {
+                background: color-mix(in srgb, var(--error-color, #db4437) 26%, transparent);
             }
             .save:hover {
                 filter: brightness(1.1);
@@ -2668,6 +2710,7 @@ var RunCycleCard = class extends i4 {
       this.stopPlacing();
       this.dialog = void 0;
       this.edited = void 0;
+      this.removing = void 0;
       this.wrong = void 0;
     };
     /** A tap on the backdrop closes the dialog. One on its padding has the same target, but is inside its box. */
@@ -3384,6 +3427,7 @@ var RunCycleCard = class extends i4 {
   }
   edit(id) {
     this.edited = this.edited === id ? void 0 : id;
+    this.removing = void 0;
     this.wrong = void 0;
   }
   error() {
@@ -3426,15 +3470,13 @@ var RunCycleCard = class extends i4 {
     )}
                                     </div>` : A}
                           ${this.nameForm("", this.text("history.new_program"), (name) => change({ new_program: name }))} ${this.error()}
-                          <div class="look-pills">
-                              <button
-                                  type="button"
-                                  class="look-pill"
-                                  title=${this.text("history.ignore_hint")}
-                                  @click=${() => change({ ignored: !run.ignored })}
-                              >
-                                  ${this.text(run.ignored ? "history.take_back" : "history.ignore")}
-                              </button>
+                          <div class="actions">
+                              ${this.action(
+      run.ignored ? "mdi:undo" : "mdi:cancel",
+      this.text(run.ignored ? "history.take_back" : "history.ignore"),
+      () => change({ ignored: !run.ignored }),
+      { hint: this.text("history.ignore_hint") }
+    )}
                           </div>
                       </div>` : A}
         </div>`;
@@ -3454,10 +3496,30 @@ var RunCycleCard = class extends i4 {
                 </button>
                 ${open ? b2`<div class="edit">
                               ${this.nameForm(name, this.text("history.program_name"), (to) => this.change("rename_program", { program_id: id, name: to }))}
-                              ${this.error()}
+                              ${this.error()} ${this.removal(id, runs)}
                           </div>` : A}
             </div>`;
     });
+  }
+  /** Removing a program takes two clicks, as its runs' names can't be brought back. Cancel is first, where a double click lands. */
+  removal(id, runs) {
+    const ask = (program) => () => {
+      this.removing = program;
+    };
+    if (this.removing !== id) {
+      return b2`<div class="actions">${this.action("mdi:delete-outline", this.text("history.remove"), ask(id))}</div>`;
+    }
+    const left = runs === 1 ? this.text("history.remove_hint_one") : this.text("history.remove_hint", { count: String(runs) });
+    return b2`<div class="hint" role="status">${left}</div>
+            <div class="actions">
+                ${this.action("mdi:close", this.text("history.cancel"), ask())}
+                ${this.action("mdi:delete-outline", this.text("history.remove"), () => this.change("remove_program", { program_id: id }), { removes: true })}
+            </div>`;
+  }
+  action(icon, label, act, { hint = "", removes = false } = {}) {
+    return b2`<button type="button" class="action ${removes ? "removes" : ""}" title=${hint || A} @click=${act}>
+            <ha-icon icon=${icon}></ha-icon>${label}
+        </button>`;
   }
   nameForm(value, label, save) {
     return b2`<form
@@ -3478,7 +3540,7 @@ var RunCycleCard = class extends i4 {
     this.wrong = void 0;
     try {
       await this.hass.callWS({ type: `${DOMAIN}/${command}`, entry_id: id, ...data });
-      this.edited = void 0;
+      this.edit(void 0);
       await Promise.all([this.readHistory(), id ? this.read(id) : void 0]);
     } catch (error) {
       this.wrong = error?.code === "name_in_use" ? "name_in_use" : "failed";
@@ -3588,6 +3650,9 @@ __decorateClass([
 __decorateClass([
   r5()
 ], RunCycleCard.prototype, "edited", 2);
+__decorateClass([
+  r5()
+], RunCycleCard.prototype, "removing", 2);
 __decorateClass([
   r5()
 ], RunCycleCard.prototype, "wrong", 2);
