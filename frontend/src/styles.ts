@@ -1,6 +1,6 @@
 import { css } from "lit";
 
-import { lookDialog, lookHeader, lookMessage, lookPills, lookPlot, lookScroll, lookSegments } from "./look";
+import { lookDialog, lookHeader, lookLine, lookMessage, lookPills, lookPlot, lookScroll, lookSegments } from "./look";
 import { sideScrollStyles } from "./side-scroll";
 import { ADVICE, GAP, SLIDER } from "./types";
 
@@ -12,6 +12,7 @@ export const cardStyles = [
     lookPlot,
     lookMessage,
     lookDialog,
+    lookLine,
     sideScrollStyles,
     css`
         :host {
@@ -36,6 +37,51 @@ export const cardStyles = [
         }
         ha-card > * {
             flex: none;
+        }
+
+        /* The line, and the whole card in its dialog, which draws no frame of its own, as the dialog is its card. Set on
+           the card, not on the dialog, whose own background reads the same variable. */
+        ha-card.line {
+            padding: 0;
+            gap: 0;
+        }
+        ha-card.line > .look-message {
+            padding: 0 12px;
+        }
+        .look-line {
+            cursor: pointer;
+            border-radius: calc(var(--ha-card-border-radius, 12px) - 1px);
+        }
+        .look-line:focus-visible {
+            outline: 2px solid var(--primary-color);
+            outline-offset: -2px;
+        }
+        .look-line .cost {
+            color: var(--run-cost);
+        }
+        .look-line.waits {
+            --look-state: var(--primary-color);
+        }
+        .look-line.best {
+            --look-state: var(--success-color, #43a047);
+        }
+        .look-line.issue {
+            --look-state: var(--run-warning);
+        }
+        .look-dialog.whole {
+            padding: 0;
+            max-height: calc(100dvh - 16px);
+            overflow: auto;
+            scrollbar-width: thin;
+        }
+        .look-dialog.whole > * {
+            flex: none;
+            width: 100%;
+        }
+        :host([in-dialog]) ha-card {
+            --ha-card-border-width: 0;
+            --ha-card-box-shadow: none;
+            --ha-card-background: transparent;
         }
         button {
             font: inherit;
@@ -472,7 +518,8 @@ export const cardStyles = [
         .row-end b {
             font-weight: 500;
         }
-        .row .warns {
+        .row .warns,
+        .look-line .warns {
             color: var(--run-warning);
         }
         .row.current .row-text b {

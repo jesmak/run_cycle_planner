@@ -64,7 +64,9 @@
         "running": "running",
         "choose_program": "choose a program",
         "ready_at": "ready at {time}",
-        "ready_soon": "ready soon"
+        "ready_soon": "ready soon",
+        "start_now": "start now",
+        "name_runs": "name the runs"
     },
     "history": {
         "runs": "Runs",
@@ -95,6 +97,10 @@
         "cent": "c"
     },
     "editor": {
+        "layout": "Layout",
+        "layout_full": "Full",
+        "layout_line": "Line",
+        "device": "Device",
         "title": "Title",
         "title_helper": "Left empty, the title shown is the device's name",
         "devices": "Devices",

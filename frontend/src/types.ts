@@ -54,6 +54,11 @@ export interface History {
     programs: { id: string; name: string; runs: number }[];
 }
 
+export const LAYOUTS = ["full", "line"] as const;
+export type Layout = (typeof LAYOUTS)[number];
+/** A line's height, one row. */
+const LINE = 56;
+
 export const SELECTORS = ["list", "segments", "menu"] as const;
 export type Selector = (typeof SELECTORS)[number];
 
@@ -65,6 +70,8 @@ export const DEFAULT_CHART_ROWS = 2;
 
 export interface RunCycleCardConfig {
     type: string;
+    /** The line is one device in one row, which opens the whole card. */
+    layout?: Layout;
     title?: string;
     /** How one of several devices is chosen. */
     selector?: Selector;
@@ -108,6 +115,9 @@ export function listHeight(config: RunCycleCardConfig, devices: number): number 
 
 /** The card's height, by its settings and how many devices it has, and the same whatever they are doing. */
 export function cardHeight(config: RunCycleCardConfig, devices: number): number {
+    if (config.layout === "line") {
+        return LINE;
+    }
     const selector = selectorOf(config, devices);
     const chart = (config.chart_rows ?? DEFAULT_CHART_ROWS) * ROW_STEP - GAP;
     const chooser = selector === "list" ? GAP + listHeight(config, devices) : selector === "segments" ? GAP + SEGMENTS : 0;

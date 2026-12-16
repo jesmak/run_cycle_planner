@@ -148,6 +148,11 @@ def plan() -> dict:
             {"name": "run-cycle-planned", "width": 450, "card": planned},
             {"name": "run-cycle-running", "width": 450, "card": running},
             {
+                "name": "run-cycle-line",
+                "width": 450,
+                "card": {"type": "custom:run-cycle-card", "layout": "line", "devices": ["dishwasher"]},
+            },
+            {
                 "name": "run-cycle-runs",
                 "width": 500,
                 "view": {"type": "sections", "max_columns": 1, "sections": [{"type": "grid", "cards": [planned]}]},

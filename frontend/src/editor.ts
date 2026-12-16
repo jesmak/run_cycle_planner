@@ -1,18 +1,18 @@
-/** The card's visual editor, in the shared order: the title, the devices and how one is chosen, and the chart. */
+/** The card's visual editor, in the shared order: the layout, the title, the devices and how one is chosen, and the chart. */
 import { LitElement, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 
 import { DOMAIN } from "./const";
-import { Typing, dropdown, helperOf, listRowsField, typedOnly } from "./editor-parts";
+import { Typing, dropdown, helperOf, layoutField, listRowsField, typedOnly } from "./editor-parts";
 import type { HomeAssistant } from "./hass";
 import { browserLanguage, translate } from "./localize/localize";
-import { CHART_ROWS, DEFAULT_CHART_ROWS, MAX_SEGMENTS, SELECTORS, selectorOf } from "./types";
+import { CHART_ROWS, DEFAULT_CHART_ROWS, LAYOUTS, MAX_SEGMENTS, SELECTORS, selectorOf } from "./types";
 import type { DeviceName, RunCycleCardConfig } from "./types";
 
 type FormData = Record<string, unknown>;
 
-const DEFAULTS: FormData = { selector: "list", chart_rows: DEFAULT_CHART_ROWS };
+const DEFAULTS: FormData = { layout: "full", selector: "list", chart_rows: DEFAULT_CHART_ROWS };
 const TYPED = ["title", "list_rows", "chart_rows", "price_low", "price_high"];
 
 export class RunCycleCardEditor extends LitElement {
@@ -38,10 +38,11 @@ export class RunCycleCardEditor extends LitElement {
         }
     }
 
-    /** The devices ticked. One that is gone isn't among them. */
+    /** The devices ticked, or a line's only one. One that is gone isn't among them. */
     private shown(): string[] {
         const all = this.devices.map((device) => device.entry_id);
-        return this.config.devices ? all.filter((id) => this.config.devices!.includes(id)) : all;
+        const shown = this.config.devices ? all.filter((id) => this.config.devices!.includes(id)) : all;
+        return this.config.layout === "line" ? shown.slice(0, 1) : shown;
     }
 
     protected render(): TemplateResult | typeof nothing {
@@ -52,18 +53,14 @@ export class RunCycleCardEditor extends LitElement {
         const shown = this.shown();
         const selector = selectorOf(this.config, shown.length);
         const price = (name: string) => ({ name, selector: { number: { step: "any", mode: "box" } } });
+        const line = this.config.layout === "line";
+        const options = this.devices.map((device) => ({ value: device.entry_id, label: device.name }));
         const schema = [
+            layoutField(LAYOUTS, text),
             { name: "title", selector: { text: {} } },
-            {
-                name: "devices",
-                selector: {
-                    select: {
-                        multiple: true,
-                        mode: "list",
-                        options: this.devices.map((device) => ({ value: device.entry_id, label: device.name })),
-                    },
-                },
-            },
+            line
+                ? { name: "device", required: true, selector: { select: { mode: "dropdown", options } } }
+                : { name: "devices", selector: { select: { multiple: true, mode: "list", options } } },
             ...(selector
                 ? [
                       dropdown(
@@ -83,7 +80,7 @@ export class RunCycleCardEditor extends LitElement {
         ];
         return html`<ha-form
             .hass=${this.hass}
-            .data=${{ ...DEFAULTS, ...this.config, devices: shown, ...(selector ? { selector } : {}) }}
+            .data=${{ ...DEFAULTS, ...this.config, devices: shown, device: shown[0], ...(selector ? { selector } : {}) }}
             .schema=${schema}
             .computeLabel=${(entry: { name: string }) => this.text(`editor.${entry.name}`)}
             .computeHelper=${(entry: { name: string }) => helperOf(text, entry.name)}
@@ -95,8 +92,13 @@ export class RunCycleCardEditor extends LitElement {
     }
 
     private changed(value: FormData): void {
-        const ticked = (value.devices as string[] | undefined) ?? [];
-        if (this.devices.every((device) => ticked.includes(device.entry_id))) {
+        // A card turned into a line keeps its first device.
+        const device = this.config.layout === "line" ? value.device : this.shown()[0];
+        delete value.device;
+        const ticked = value.layout === "line" ? [device as string] : ((value.devices as string[] | undefined) ?? []);
+        // Until the devices are read there is nothing to choose from.
+        value.devices = this.devices.length ? ticked : this.config.devices;
+        if (this.devices.length && this.devices.every((device) => ticked.includes(device.entry_id))) {
             delete value.devices;
         }
         // The form shows the list where the segments don't fit, and the choice stays for when they do.

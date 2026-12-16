@@ -1,5 +1,6 @@
 """A device followed in Home Assistant: its entities, its programs and what the card changes."""
 
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -89,6 +90,77 @@ async def test_an_ignored_run_is_out_of_the_curve_but_in_the_totals(hass: HomeAs
     assert device.state("sensor.run_count") == "2"
     controller.change_run(controller.runs[1].id, {"ignored": False})
     assert len(controller.curve_of(program)) == 40
+
+
+async def test_a_finished_run_like_a_program_gets_it(hass: HomeAssistant, device: Device, setup) -> None:
+    entry = await setup()
+    await device.run()
+    controller = entry.runtime_data
+    controller.change_run(controller.runs[0].id, NAMED)
+    normal = controller.runs[0].program
+    device.power(1000)
+    await device.pass_time(57)
+    assert controller.run.program is None
+    device.power(0)
+    await device.pass_time(6)
+    await device.run(40)
+    assert [run.program for run in controller.runs] == [normal, normal, None]
+
+
+async def test_a_program_chosen_during_the_run_stays(hass: HomeAssistant, device: Device, setup) -> None:
+    entry = await setup()
+    await device.run()
+    await device.run(40)
+    controller = entry.runtime_data
+    controller.change_run(controller.runs[0].id, NAMED)
+    controller.change_run(controller.runs[1].id, {"new_program": "Eco"})
+    eco = controller.runs[1].program
+    device.power(1000)
+    await device.pass_time(10)
+    controller.choose(eco)
+    await device.pass_time(50)
+    device.power(0)
+    await device.pass_time(6)
+    assert controller.runs[2].program == eco
+
+
+async def test_a_run_cut_by_missing_readings_is_not_recognized(hass: HomeAssistant, device: Device, setup) -> None:
+    entry = await setup()
+    await device.run()
+    controller = entry.runtime_data
+    controller.change_run(controller.runs[0].id, NAMED)
+    device.power(1000)
+    await device.pass_time(60)
+    device.power("unavailable")
+    await device.pass_time(20)
+    assert len(controller.runs[1].curve) == pytest.approx(60, abs=2)
+    assert (controller.runs[1].ignored, controller.runs[1].program) == (True, None)
+
+
+async def test_a_device_that_tells_its_program_is_not_guessed(hass: HomeAssistant, device: Device, setup) -> None:
+    device.set("sensor.program", "unknown")
+    entry = await setup(program_entities=["sensor.program"])
+    await device.run()
+    controller = entry.runtime_data
+    controller.change_run(controller.runs[0].id, NAMED)
+    await device.run()
+    assert controller.runs[1].program is None
+
+
+async def test_a_run_that_ended_during_a_restart_is_recognized(hass: HomeAssistant, device: Device, setup) -> None:
+    entry = await setup()
+    await device.run()
+    entry.runtime_data.change_run(entry.runtime_data.runs[0].id, NAMED)
+    device.power(1000)
+    await device.pass_time(60)
+    device.power(0)
+    await device.pass_time(2)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    device.freezer.tick(timedelta(minutes=10))
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    first, second = entry.runtime_data.runs
+    assert (second.ignored, second.program) == (False, first.program)
 
 
 async def test_a_name_is_used_once_and_a_program_without_runs_goes(hass: HomeAssistant, device: Device, setup) -> None:

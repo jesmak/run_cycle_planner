@@ -30,7 +30,7 @@ from .const import (
     UNIT_HUNDREDTHS,
 )
 from .history import read_history
-from .planner import Plan, Problem, average_curve, cheapest_start, curve_cost, daily_ranges
+from .planner import Plan, Problem, average_curve, cheapest_start, curve_cost, daily_ranges, recognize
 from .prices import floor_slot, read_prices
 from .readings import is_on, program_of, read_number, read_power
 from .runs import MINUTE, Detector, OpenRun, Run
@@ -84,6 +84,8 @@ class Controller:
             self._reported = data["reported"]
             self.totals = data["totals"]
             self.prices = {datetime.fromisoformat(slot): price for slot, price in data["prices"].items()}
+            # A run that ended while Home Assistant was away is recognized by them.
+            self._average()
             if data["run"] and (run := self.detector.resume(data["run"], now)):
                 self._finish(run, tell=False)
         else:
@@ -218,6 +220,8 @@ class Controller:
         run.cost = None if cost is None else round(cost * self.price_scale, 5)
         if not self.planning:
             run.curve = None
+        elif run.program is None and run.curve and not run.ignored and not self.reports_program:
+            run.program = recognize(run.curve, self._curves)
         if run.program:
             self.programs.setdefault(run.program, run.program)
         self.runs.append(run)
@@ -281,18 +285,22 @@ class Controller:
         if self.run:
             used.add(self.run.program)
         self.programs = {program: name for program, name in self.programs.items() if program in used}
-        latest: dict[str, list[Run]] = {}
-        for run in reversed(self.runs):
-            if run.program and run.curve and not run.ignored and len(latest.setdefault(run.program, [])) < AVERAGED:
-                latest[run.program].append(run)
-        self._curves = {program: average_curve([run.curve for run in runs if run.curve]) for program, runs in latest.items() if runs}
-        needed = {run.id for runs in latest.values() for run in runs}
+        needed = self._average()
         for run in self.runs[:-CURVES_KEPT]:
             if run.id not in needed:
                 run.curve = None
         if self.chosen not in self._curves:
             self.chosen = next(iter(self.plannable), None)
         self._replan()
+
+    def _average(self) -> set[str]:
+        """Work out each program's curve, and return the IDs of the runs it is the average of."""
+        latest: dict[str, list[Run]] = {}
+        for run in reversed(self.runs):
+            if run.program and run.curve and not run.ignored and len(latest.setdefault(run.program, [])) < AVERAGED:
+                latest[run.program].append(run)
+        self._curves = {program: average_curve([run.curve for run in runs if run.curve]) for program, runs in latest.items() if runs}
+        return {run.id for runs in latest.values() for run in runs}
 
     @callback
     def choose(self, program: str) -> None:

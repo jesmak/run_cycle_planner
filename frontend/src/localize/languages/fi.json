@@ -64,7 +64,9 @@
         "running": "käynnissä",
         "choose_program": "valitse ohjelma",
         "ready_at": "valmis klo {time}",
-        "ready_soon": "valmistuu pian"
+        "ready_soon": "valmistuu pian",
+        "start_now": "käynnistä nyt",
+        "name_runs": "nimeä ajot"
     },
     "history": {
         "runs": "Ajot",
@@ -95,6 +97,10 @@
         "cent": "snt"
     },
     "editor": {
+        "layout": "Asettelu",
+        "layout_full": "Täysi",
+        "layout_line": "Rivi",
+        "device": "Laite",
         "title": "Otsikko",
         "title_helper": "Tyhjäksi jätettynä otsikkona näytetään laitteen nimi",
         "devices": "Laitteet",

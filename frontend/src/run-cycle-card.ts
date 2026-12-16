@@ -9,12 +9,13 @@ import "./editor";
 import type { HomeAssistant } from "./hass";
 import { validListRows } from "./list-size";
 import { browserLanguage, translate } from "./localize/localize";
-import { fitSegments, markBar, nothingToShow, placeDialog, problem, segments } from "./look";
+import { fitSegments, lineRest, markBar, measureLine, nothingToShow, placeDialog, problem, segments } from "./look";
+import type { LineFit, LinePart } from "./look";
 import { HOUR, MINUTE, SLOT, STEP, cheapestStart, clamp, curveCost, heldStart, knownUntil, planRange, priceColor, slotOf } from "./plan";
 import type { PriceScale, RangePlan, Range } from "./plan";
 import { SideScroll } from "./side-scroll";
 import { cardStyles } from "./styles";
-import { CHART_ROWS, SELECTORS, cardHeight, listHeight, selectorOf } from "./types";
+import { CHART_ROWS, LAYOUTS, SELECTORS, cardHeight, listHeight, selectorOf } from "./types";
 import type { DeviceData, DeviceName, History, Program, Run, RunCycleCardConfig, RunUnderWay } from "./types";
 
 /** How often the time moves on, and how often a device is read again besides when its entities change. */
@@ -26,6 +27,8 @@ const GATHER_MS = 200;
 const NARROW_PX = 400;
 /** The menu's place in the card, and what it leaves of the card's height. */
 const MENU = { side: 12, top: 66, rest: 78 };
+/** The options of the line itself, which the whole card in its dialog doesn't get. */
+const LINE_OPTIONS = ["layout", "grid_options", "layout_options"];
 const DEFAULT_ICON = "mdi:progress-clock";
 const DASH = "–";
 /** What a hundredth of a currency is called. A currency that isn't here is shown whole. */
@@ -89,6 +92,9 @@ export class RunCycleCard extends LitElement {
     @state() private removing?: string;
     @state() private wrong?: string;
     @state() private narrow = false;
+    @state() private lineFit: LineFit = { rest: "words", label: true };
+    /** The whole card in the line's dialog, while it is open. */
+    private inner?: RunCycleCard;
 
     private timer?: number;
     private gathering?: number;
@@ -120,9 +126,13 @@ export class RunCycleCard extends LitElement {
         }
         const unset = (value: unknown) => value === undefined || value === null;
         const strange = [
+            ...(unset(config.layout) || LAYOUTS.includes(config.layout!) ? [] : ["layout"]),
             ...(unset(config.selector) || SELECTORS.includes(config.selector!) ? [] : ["selector"]),
             ...(unset(config.chart_rows) || CHART_ROWS.includes(config.chart_rows!) ? [] : ["chart_rows"]),
-            ...(unset(config.devices) || Array.isArray(config.devices) ? [] : ["devices"]),
+            // The line has room for one device.
+            ...(unset(config.devices) || (Array.isArray(config.devices) && (config.layout !== "line" || config.devices.length < 2))
+                ? []
+                : ["devices"]),
             ...(validListRows(config) ? [] : ["list_rows"]),
             ...(["price_low", "price_high"] as const).filter((key) => !unset(config[key]) && typeof config[key] !== "number"),
         ];
@@ -152,6 +162,10 @@ export class RunCycleCard extends LitElement {
     private height(): number {
         const config = this.config ?? { type: "" };
         return cardHeight(config, this.names ? this.shown().length : (config.devices?.length ?? 1));
+    }
+
+    private isLine(): boolean {
+        return this.config?.layout === "line";
     }
 
     // ---- The card's life ----
@@ -201,6 +215,10 @@ export class RunCycleCard extends LitElement {
 
     /** Home Assistant hands over a new `hass` on every state change, most of which the card doesn't show. */
     protected shouldUpdate(changed: PropertyValues): boolean {
+        // The whole card in a line's dialog gets each one, and tells by itself what it needs.
+        if (this.inner && changed.has("hass")) {
+            this.inner.hass = this.hass;
+        }
         const before = changed.get("hass") as HomeAssistant | undefined;
         if (!before || !this.hass) {
             return true;
@@ -237,6 +255,10 @@ export class RunCycleCard extends LitElement {
         if (card?.offsetWidth) {
             this.narrow = card.offsetWidth < NARROW_PX;
             fitSegments(this.renderRoot);
+            const fit = this.isLine() ? measureLine(card, this.lineFit) : this.lineFit;
+            if (fit.rest !== this.lineFit.rest) {
+                this.lineFit = fit;
+            }
         }
     }
 
@@ -312,7 +334,8 @@ export class RunCycleCard extends LitElement {
 
     private shown(): DeviceName[] {
         const wanted = this.config?.devices;
-        return (this.names ?? []).filter((device) => !wanted || wanted.includes(device.entry_id));
+        const shown = (this.names ?? []).filter((device) => !wanted || wanted.includes(device.entry_id));
+        return this.isLine() ? shown.slice(0, 1) : shown;
     }
 
     /** The device that is open, the first one until another is chosen. */
@@ -363,14 +386,19 @@ export class RunCycleCard extends LitElement {
             return nothing;
         }
         const name = this.open();
-        return html`<ha-card class="look-dims ${this.narrow ? "narrow" : ""}" style="height: ${this.height()}px">
+        const line = this.isLine();
+        // A line's dialog dims the page, as it covers the whole line.
+        const kind = line ? "line" : this.narrow ? "look-dims narrow" : "look-dims";
+        return html`<ha-card class=${kind} style="height: ${this.height()}px">
             ${
                 name
-                    ? this.whole(name)
+                    ? line
+                        ? this.line(name)
+                        : this.whole(name)
                     : this.names
-                      ? problem("setup", this.text(this.names.length ? "common.none_shown" : "common.no_devices"))
+                      ? problem("setup", this.text(this.names.length ? "common.none_shown" : "common.no_devices"), { beside: line })
                       : this.failed
-                        ? problem("unavailable", this.text("common.unavailable"))
+                        ? problem("unavailable", this.text("common.unavailable"), { beside: line })
                         : nothing
             }
         </ha-card>`;
@@ -879,6 +907,100 @@ export class RunCycleCard extends LitElement {
         };
     }
 
+    // ---- The line and its dialog ----
+
+    /** One device in one row, which opens the whole card in a dialog. */
+    private line(name: DeviceName): TemplateResult {
+        const device = this.devices.get(name.entry_id);
+        const { parts, state, color } = device ? this.lineTexts(device) : { parts: [], state: "", color: undefined };
+        const own = this.config!.title?.trim();
+        const label = [own, name.name, parts.map(({ long }) => long).join(", ")].filter(Boolean).join(", ");
+        return html`<div
+                class="look-line look-line-inset look-fit-${this.lineFit.rest} ${state}"
+                style=${color ? `--run-cost: ${color}` : nothing}
+                role="button"
+                tabindex="0"
+                aria-haspopup="dialog"
+                aria-label=${label}
+                title=${label}
+                @click=${this.openWhole}
+                @keydown=${(event: KeyboardEvent) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        this.openWhole();
+                    }
+                }}
+            >
+                <span class="look-disc"><ha-icon icon=${name.icon || DEFAULT_ICON}></ha-icon></span>
+                <span class="look-line-main">${own || name.name}</span>
+                ${lineRest(parts, this.lineFit)}
+            </div>
+            <dialog class="look-dialog whole" aria-label=${name.name} @close=${this.wholeClosed} @click=${this.besideDialog}></dialog>`;
+    }
+
+    /** What a line says after its name, its state as a class, and its cost's colour by the price of an average kilowatt-hour. */
+    private lineTexts(device: Device): { parts: LinePart[]; state: string; color?: string } {
+        const { now } = this;
+        const warning = (long: string) => ({ parts: [{ long, icon: "mdi:alert-outline", tone: "warns" }], state: "issue" });
+        if (device.run) {
+            const program = this.programOf(device, device.run);
+            const end = program && Date.parse(device.run.start) + program.curve.length * MINUTE;
+            const icon = "mdi:progress-clock";
+            const part = !end
+                ? { long: this.text("row.running"), icon }
+                : end - now < MINUTE
+                  ? { long: this.text("row.ready_soon"), icon }
+                  : { long: this.text("row.ready_at", { time: this.clock(end) }), short: this.clock(end), icon };
+            return { parts: [part], state: "running" };
+        }
+        const { program, start, cost, problem: why } = this.outlook(device);
+        if (!program) {
+            return device.runs ? warning(this.text("row.name_runs")) : { parts: [{ long: this.text("row.no_programs") }], state: "" };
+        }
+        if (start === undefined) {
+            return device.priced ? warning(this.text(`row.${why ?? "prices"}`)) : { parts: [{ long: this.text("row.prices") }], state: "" };
+        }
+        const soon = start - now < MINUTE;
+        const time = this.clock(start);
+        const when = soon
+            ? { long: this.text("row.start_now"), short: this.text("row.now") }
+            : { long: this.text("row.at", { time }), short: time };
+        const parts: LinePart[] = [{ ...when, icon: "mdi:clock-start" }];
+        if (cost !== undefined) {
+            parts.push({ long: `${this.amount(cost, device)} ${device.unit}`, tone: "cost" });
+        }
+        const energy = program.curve.reduce((sum, part) => sum + part, 0) / 1000;
+        const color = cost === undefined || !energy ? undefined : priceColor(cost / energy, this.scaleOf(device));
+        return { parts, state: soon ? "best" : "waits", color };
+    }
+
+    private readonly openWhole = (): void => {
+        const dialog = this.renderRoot.querySelector<HTMLDialogElement>(".look-dialog");
+        const name = this.open();
+        if (!dialog || dialog.open || !name) {
+            return;
+        }
+        const inner = document.createElement("run-cycle-card");
+        const config = Object.fromEntries(Object.entries(this.config!).filter(([key]) => !LINE_OPTIONS.includes(key)));
+        inner.setConfig({ ...config, devices: [name.entry_id] } as RunCycleCardConfig);
+        // What is read already, so the dialog opens with it.
+        inner.names = this.names;
+        inner.devices = this.devices;
+        inner.hass = this.hass;
+        inner.toggleAttribute("in-dialog", true);
+        this.inner = inner;
+        dialog.replaceChildren(inner);
+        this.show(dialog);
+        void inner.updateComplete.then(this.place);
+    };
+
+    private readonly wholeClosed = (): void => {
+        this.stopPlacing();
+        this.inner = undefined;
+        this.renderRoot.querySelector(".whole")?.replaceChildren();
+        this.renderRoot.querySelector<HTMLElement>(".look-line")?.focus();
+    };
+
     private choose(id: string): void {
         this.chosen = id;
         this.drag = undefined;
@@ -922,9 +1044,14 @@ export class RunCycleCard extends LitElement {
         if (!dialog || dialog.open) {
             return;
         }
-        dialog.showModal();
+        this.show(dialog);
         // Closed, it had no scrollbar to measure.
         markBar(this, dialog.querySelector<HTMLElement>(".look-scroll"));
+    }
+
+    /** Opens a dialog and keeps it in its place. */
+    private show(dialog: HTMLDialogElement): void {
+        dialog.showModal();
         this.place();
         this.placing.observe(dialog);
         window.addEventListener("resize", this.place);

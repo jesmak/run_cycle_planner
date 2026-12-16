@@ -5144,6 +5144,17 @@
             }
         },
         {
+            "name": "run-cycle-line",
+            "width": 450,
+            "card": {
+                "type": "custom:run-cycle-card",
+                "layout": "line",
+                "devices": [
+                    "dishwasher"
+                ]
+            }
+        },
+        {
             "name": "run-cycle-runs",
             "width": 500,
             "view": {

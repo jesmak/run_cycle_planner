@@ -11,6 +11,8 @@ from .runs import MINUTE
 
 # Starts are tried this often. A program that heats later than at its start is cheapest between the price's quarters.
 STEP = timedelta(minutes=5)
+# How far a run may be from a program's average to be one of it: in length, in energy, and in when the energy is used.
+_LENGTH_OFF, _ENERGY_OFF, _CURVE_OFF = 0.1, 0.15, 0.25
 
 
 class Problem(StrEnum):
@@ -51,6 +53,20 @@ def stretched(curve: Sequence[float], length: int) -> list[float]:
             result[at] += energy * (min(end, at + 1) - max(begin, at)) / scale
             at += 1
     return result
+
+
+def recognize(curve: Sequence[float], programs: Mapping[str, Sequence[float]]) -> str | None:
+    """Return the program whose average a run is like, or None if it is like none of them or several."""
+    alike = [program for program, average in programs.items() if _alike(curve, average)]
+    return alike[0] if len(alike) == 1 else None
+
+
+def _alike(curve: Sequence[float], average: Sequence[float]) -> bool:
+    energy, usual = sum(curve), sum(average)
+    if abs(len(curve) - len(average)) > _LENGTH_OFF * len(average) or abs(energy - usual) > _ENERGY_OFF * usual:
+        return False
+    off = sum(abs(one - other) for one, other in zip(stretched(curve, len(average)), average, strict=True))
+    return off <= _CURVE_OFF * (energy + usual)
 
 
 def curve_cost(curve: Sequence[float], start: datetime, prices: Mapping[datetime, float]) -> float | None:

@@ -97,6 +97,10 @@ The coming prices are read from a sensor's attributes in either of two forms, by
 A run of a device that doesn't tell its program is unnamed until you name it on the card, under Runs and programs. Naming
 it gives it a program you have, or makes a new one. A run under way can be given its program too.
 
+From then on, a finished run that is like one of your programs gets its name by itself. The length may differ from the
+program's average by 10 %, the energy by 15 %, and the load curves have to be alike too. A run that is like none of your
+programs, or like several, is left for you to name.
+
 A run that isn't like the others, such as one that was interrupted, can be ignored. It stays in the list, greyed, but is
 left out of its program's average. A run cut by a break in the power readings, or by Home Assistant being off for long, is ignored by
 itself, and can be taken back.
@@ -176,22 +180,29 @@ The clock button opens the runs and the programs, where runs are named and ignor
 <img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-runs-light.png#gh-light-mode-only" width="500" alt="The dishwasher's runs, each with its program, time, length, small load curve, cost and energy. One has no name yet, and an ignored one is greyed">
 <img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-runs-dark.png#gh-dark-mode-only" width="500" alt="The dishwasher's runs, each with its program, time, length, small load curve, cost and energy. One has no name yet, and an ignored one is greyed">
 
+`layout: line` is one device in one row, with its cheapest start and cost, or when its run is ready. Pressing it opens the
+whole card in a dialog.
+
+<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-line-light.png#gh-light-mode-only" width="450" alt="The card as one row, with the dishwasher's cheapest start and what it costs">
+<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-line-dark.png#gh-dark-mode-only" width="450" alt="The card as one row, with the dishwasher's cheapest start and what it costs">
+
 ### Card options
 
 The card has a visual editor. Add **Run cycle card** from the card picker. Every option can also be written by hand. The
 card's height comes from its options and the number of devices, and the layout tab doesn't change it. It stays the same
 whatever the devices are doing.
 
-| Name         | Type   | Description                                                                                                                                                                                 | Default           |
-| ------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `type`       | string | `custom:run-cycle-card`                                                                                                                                                                     | required          |
-| `title`      | string | The title. The device's name is then under it                                                                                                                                               | the device's name |
-| `devices`    | list   | The devices to show, as the ids of their entries. The editor lists them by name                                                                                                             | all               |
-| `selector`   | string | How the device is chosen. `list` is a list below the chart, `segments` icons at the top and `menu` a menu in the title. More than eight devices don't fit as icons, and are shown as a list | `list`            |
-| `list_rows`  | number | The greatest height of the list, in rows of a sections view. A longer list scrolls                                                                                                          | every device      |
-| `chart_rows` | number | The height of the chart, in rows                                                                                                                                                            | `2`               |
-| `price_low`  | number | A price below this is cheap, and drawn in green                                                                                                                                             |                   |
-| `price_high` | number | A price from this up is expensive, and drawn in red                                                                                                                                         |                   |
+| Name         | Type   | Description                                                                                                                                                                                 | Default                         |
+| ------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `type`       | string | `custom:run-cycle-card`                                                                                                                                                                     | required                        |
+| `layout`     | string | `full`, or `line` for one device in one row                                                                                                                                                 | `full`                          |
+| `title`      | string | The title. The device's name is then under it, and a line has only the title                                                                                                                | the device's name               |
+| `devices`    | list   | The devices to show, as the ids of their entries. The editor lists them by name. A line takes one                                                                                           | all, or the first one on a line |
+| `selector`   | string | How the device is chosen. `list` is a list below the chart, `segments` icons at the top and `menu` a menu in the title. More than eight devices don't fit as icons, and are shown as a list | `list`                          |
+| `list_rows`  | number | The greatest height of the list, in rows of a sections view. A longer list scrolls                                                                                                          | every device                    |
+| `chart_rows` | number | The height of the chart, in rows                                                                                                                                                            | `2`                             |
+| `price_low`  | number | A price below this is cheap, and drawn in green                                                                                                                                             |                                 |
+| `price_high` | number | A price from this up is expensive, and drawn in red                                                                                                                                         |                                 |
 
 The limits are per kilowatt-hour in the unit the card shows, such as cents. They are drawn on the chart as dashed lines.
 Without them the colors go from green to red between the cheapest and the most expensive known price.

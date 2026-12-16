@@ -5,7 +5,16 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.run_cycle_planner.planner import Plan, Problem, average_curve, cheapest_start, curve_cost, daily_ranges, stretched
+from custom_components.run_cycle_planner.planner import (
+    Plan,
+    Problem,
+    average_curve,
+    cheapest_start,
+    curve_cost,
+    daily_ranges,
+    recognize,
+    stretched,
+)
 from custom_components.run_cycle_planner.prices import SLOT, read_prices
 
 NOW = datetime(2026, 1, 10, 12, 5, tzinfo=UTC)
@@ -25,6 +34,21 @@ def test_stretching_keeps_the_energy() -> None:
 
 def test_the_average_has_the_average_length() -> None:
     assert average_curve([[10, 10], [5, 5, 5, 5]]) == pytest.approx([20 / 6 + 10 / 3] * 3)
+
+
+@pytest.mark.parametrize(
+    ("curve", "program"),
+    [
+        pytest.param([0.5] * 2 + [30.0] * 20 + [1.0] * 40, "hot", id="heats two minutes later"),
+        pytest.param([30.0] * 20 + [1.0] * 47, None, id="longer"),
+        pytest.param([36.0] * 20 + [1.0] * 40, None, id="more energy"),
+        pytest.param([1.0] * 40 + [30.0] * 20, None, id="heats at the end"),
+    ],
+)
+def test_a_run_is_recognized_by_its_length_energy_and_curve(curve: list[float], program: str | None) -> None:
+    hot = [30.0] * 20 + [1.0] * 40
+    assert recognize(curve, {"hot": hot, "cold": [2.0] * 60}) == program
+    assert recognize(curve, {"hot": hot, "same": hot}) is None
 
 
 def test_a_cost_needs_every_price() -> None:

@@ -839,6 +839,9 @@ function dropdown(name, values, text) {
     selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } }
   };
 }
+function layoutField(layouts, text) {
+  return dropdown("layout", layouts, text);
+}
 function listRowsField(held) {
   return held ? [] : [{ name: "list_rows", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } }];
 }
@@ -936,7 +939,9 @@ var en_default = {
     running: "running",
     choose_program: "choose a program",
     ready_at: "ready at {time}",
-    ready_soon: "ready soon"
+    ready_soon: "ready soon",
+    start_now: "start now",
+    name_runs: "name the runs"
   },
   history: {
     runs: "Runs",
@@ -967,6 +972,10 @@ var en_default = {
     cent: "c"
   },
   editor: {
+    layout: "Layout",
+    layout_full: "Full",
+    layout_line: "Line",
+    device: "Device",
     title: "Title",
     title_helper: "Left empty, the title shown is the device's name",
     devices: "Devices",
@@ -1051,7 +1060,9 @@ var fi_default = {
     running: "k\xE4ynniss\xE4",
     choose_program: "valitse ohjelma",
     ready_at: "valmis klo {time}",
-    ready_soon: "valmistuu pian"
+    ready_soon: "valmistuu pian",
+    start_now: "k\xE4ynnist\xE4 nyt",
+    name_runs: "nime\xE4 ajot"
   },
   history: {
     runs: "Ajot",
@@ -1082,6 +1093,10 @@ var fi_default = {
     cent: "snt"
   },
   editor: {
+    layout: "Asettelu",
+    layout_full: "T\xE4ysi",
+    layout_line: "Rivi",
+    device: "Laite",
     title: "Otsikko",
     title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n laitteen nimi",
     devices: "Laitteet",
@@ -1151,6 +1166,8 @@ function wholeRows(height) {
 }
 
 // src/types.ts
+var LAYOUTS = ["full", "line"];
+var LINE = 56;
 var SELECTORS = ["list", "segments", "menu"];
 var MAX_SEGMENTS = 8;
 var CHART_ROWS = [1, 2, 3, 4];
@@ -1176,6 +1193,9 @@ function listHeight(config, devices) {
   return config.list_rows ? Math.min(content, config.list_rows * ROW_STEP - GAP) : content;
 }
 function cardHeight(config, devices) {
+  if (config.layout === "line") {
+    return LINE;
+  }
   const selector = selectorOf(config, devices);
   const chart2 = (config.chart_rows ?? DEFAULT_CHART_ROWS) * ROW_STEP - GAP;
   const chooser = selector === "list" ? GAP + listHeight(config, devices) : selector === "segments" ? GAP + SEGMENTS : 0;
@@ -1183,7 +1203,7 @@ function cardHeight(config, devices) {
 }
 
 // src/editor.ts
-var DEFAULTS = { selector: "list", chart_rows: DEFAULT_CHART_ROWS };
+var DEFAULTS = { layout: "full", selector: "list", chart_rows: DEFAULT_CHART_ROWS };
 var TYPED = ["title", "list_rows", "chart_rows", "price_low", "price_high"];
 var RunCycleCardEditor = class extends i4 {
   constructor() {
@@ -1208,10 +1228,11 @@ var RunCycleCardEditor = class extends i4 {
       );
     }
   }
-  /** The devices ticked. One that is gone isn't among them. */
+  /** The devices ticked, or a line's only one. One that is gone isn't among them. */
   shown() {
     const all = this.devices.map((device) => device.entry_id);
-    return this.config.devices ? all.filter((id) => this.config.devices.includes(id)) : all;
+    const shown = this.config.devices ? all.filter((id) => this.config.devices.includes(id)) : all;
+    return this.config.layout === "line" ? shown.slice(0, 1) : shown;
   }
   render() {
     if (!this.hass) {
@@ -1221,18 +1242,12 @@ var RunCycleCardEditor = class extends i4 {
     const shown = this.shown();
     const selector = selectorOf(this.config, shown.length);
     const price = (name) => ({ name, selector: { number: { step: "any", mode: "box" } } });
+    const line2 = this.config.layout === "line";
+    const options = this.devices.map((device) => ({ value: device.entry_id, label: device.name }));
     const schema = [
+      layoutField(LAYOUTS, text),
       { name: "title", selector: { text: {} } },
-      {
-        name: "devices",
-        selector: {
-          select: {
-            multiple: true,
-            mode: "list",
-            options: this.devices.map((device) => ({ value: device.entry_id, label: device.name }))
-          }
-        }
-      },
+      line2 ? { name: "device", required: true, selector: { select: { mode: "dropdown", options } } } : { name: "devices", selector: { select: { multiple: true, mode: "list", options } } },
       ...selector ? [
         dropdown(
           "selector",
@@ -1250,7 +1265,7 @@ var RunCycleCardEditor = class extends i4 {
     ];
     return b2`<ha-form
             .hass=${this.hass}
-            .data=${{ ...DEFAULTS, ...this.config, devices: shown, ...selector ? { selector } : {} }}
+            .data=${{ ...DEFAULTS, ...this.config, devices: shown, device: shown[0], ...selector ? { selector } : {} }}
             .schema=${schema}
             .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
             .computeHelper=${(entry) => helperOf(text, entry.name)}
@@ -1261,8 +1276,11 @@ var RunCycleCardEditor = class extends i4 {
         ></ha-form>`;
   }
   changed(value) {
-    const ticked = value.devices ?? [];
-    if (this.devices.every((device) => ticked.includes(device.entry_id))) {
+    const device = this.config.layout === "line" ? value.device : this.shown()[0];
+    delete value.device;
+    const ticked = value.layout === "line" ? [device] : value.devices ?? [];
+    value.devices = this.devices.length ? ticked : this.config.devices;
+    if (this.devices.length && this.devices.every((device2) => ticked.includes(device2.entry_id))) {
       delete value.devices;
     }
     if (this.config.selector === "segments" && this.shown().length > MAX_SEGMENTS && value.selector === "list") {
@@ -1539,6 +1557,155 @@ function fitSegments(root) {
     control.classList.toggle("look-names", !icons && widest + SEGMENT.icon > room);
     for (const segment of all) segment.title = icons ? name(segment).textContent : "";
   }
+}
+var lookLine = /* @__PURE__ */ (() => i`
+    .look-line {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        box-sizing: border-box;
+        height: 56px;
+        padding: 12px;
+    }
+
+    /* A line inside a card of 56 px, rather than the card itself, has what the card's border leaves, or it runs past the
+       card's inside and its content sits below the middle. A panel view and some themes set the border's width to a 0
+       without a unit, which makes the sum invalid, so the least height fills the card where a line has no disc. */
+    .look-line.look-line-inset {
+        height: calc(56px - 2 * var(--ha-card-border-width, 1px));
+        min-height: min(56px, 100%);
+    }
+
+    .look-line-main {
+        flex: 0 1 auto;
+        min-width: 0;
+        font-size: 16px;
+        line-height: 24px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Its basis is 0, so the main text has the first claim on the room. The words and the icons lie in one cell, the
+       hidden one keeping its width, so each can be measured whichever is shown. */
+    .look-line-rest {
+        flex: 1 1 0;
+        min-width: 0;
+        display: grid;
+        justify-items: end;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--secondary-text-color);
+    }
+
+    .look-rest-long,
+    .look-rest-short {
+        grid-area: 1 / 1;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .look-rest-short {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        visibility: hidden;
+    }
+
+    .look-fit-icons .look-rest-long,
+    .look-fit-none .look-rest-long {
+        visibility: hidden;
+    }
+
+    .look-fit-icons .look-rest-short {
+        visibility: visible;
+    }
+
+    .look-rest-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-rest-item ha-icon {
+        display: flex;
+    }
+
+    /* A part that is only an icon, in the words before the rest. */
+    .look-rest-icon {
+        display: inline-flex;
+        vertical-align: -3px;
+        margin-inline-end: 6px;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-rest-short .look-rest-icon {
+        margin-inline-end: 0;
+    }
+
+    /* Hidden but still laid out, out of the flow at the row's end, so measureLine() can read the room it needs. */
+    .look-line-iconic .look-line-label {
+        position: absolute;
+        inset-inline-end: 0;
+        visibility: hidden;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+`)();
+function lineRest(parts, fit) {
+  const icon = (part) => {
+    const title = part.title ?? part.long ?? "";
+    return b2`<ha-icon
+            class="look-rest-icon ${part.tone ?? ""}"
+            icon=${part.icon ?? ""}
+            title=${title}
+            aria-label=${title}
+        ></ha-icon>`;
+  };
+  const worded = parts.filter((part) => part.long);
+  return b2`<span class="look-line-rest">
+        <span class="look-rest-long" aria-hidden=${fit.rest === "words" ? "false" : "true"}
+            >${parts.filter((part) => !part.long && part.icon).map(icon)}${worded.map(
+    (part, index) => b2`${index ? " \xB7 " : ""}<span class=${part.tone ?? ""} title=${part.title ?? A}>${part.long}</span>`
+  )}</span
+        >
+        <span class="look-rest-short" aria-hidden=${fit.rest === "icons" ? "false" : "true"}>
+            ${parts.filter((part) => part.icon && !part.minor).map(
+    (part) => part.long || part.short !== void 0 ? b2`<span
+                              class="look-rest-item ${part.tone ?? ""}"
+                              title=${part.title ?? part.long ?? ""}
+                              aria-label=${part.title ?? part.long ?? ""}
+                              ><ha-icon icon=${part.icon}></ha-icon>${part.short ?? A}</span
+                          >` : icon(part)
+  )}
+        </span>
+    </span>`;
+}
+var SLACK_PX = 0.01;
+var LABEL_ROOM_PX = 24;
+function measureLine(root, drawn) {
+  const cut = (part) => !!part && part.scrollWidth > part.clientWidth + SLACK_PX;
+  const empty = (part) => !part || !part.textContent?.trim() && !part.childElementCount;
+  const main = root.querySelector(".look-line-main");
+  const text = root.querySelector(".look-line-label");
+  let label = true;
+  if (text && main) {
+    if (drawn.label) {
+      label = !cut(main);
+    } else {
+      const free = root.querySelector(".look-line-rest")?.clientWidth ?? 0;
+      label = !cut(main) && free >= text.offsetWidth + LABEL_ROOM_PX;
+    }
+  }
+  const long = root.querySelector(".look-rest-long");
+  const short = root.querySelector(".look-rest-short");
+  const rest = empty(long) || !cut(long) ? "words" : !empty(short) && !cut(short) ? "icons" : "none";
+  return { rest, label };
 }
 var lookPlot = /* @__PURE__ */ (() => i`
     .look-plot {
@@ -2002,6 +2169,7 @@ var cardStyles = [
   lookPlot,
   lookMessage,
   lookDialog,
+  lookLine,
   sideScrollStyles,
   i`
         :host {
@@ -2026,6 +2194,51 @@ var cardStyles = [
         }
         ha-card > * {
             flex: none;
+        }
+
+        /* The line, and the whole card in its dialog, which draws no frame of its own, as the dialog is its card. Set on
+           the card, not on the dialog, whose own background reads the same variable. */
+        ha-card.line {
+            padding: 0;
+            gap: 0;
+        }
+        ha-card.line > .look-message {
+            padding: 0 12px;
+        }
+        .look-line {
+            cursor: pointer;
+            border-radius: calc(var(--ha-card-border-radius, 12px) - 1px);
+        }
+        .look-line:focus-visible {
+            outline: 2px solid var(--primary-color);
+            outline-offset: -2px;
+        }
+        .look-line .cost {
+            color: var(--run-cost);
+        }
+        .look-line.waits {
+            --look-state: var(--primary-color);
+        }
+        .look-line.best {
+            --look-state: var(--success-color, #43a047);
+        }
+        .look-line.issue {
+            --look-state: var(--run-warning);
+        }
+        .look-dialog.whole {
+            padding: 0;
+            max-height: calc(100dvh - 16px);
+            overflow: auto;
+            scrollbar-width: thin;
+        }
+        .look-dialog.whole > * {
+            flex: none;
+            width: 100%;
+        }
+        :host([in-dialog]) ha-card {
+            --ha-card-border-width: 0;
+            --ha-card-box-shadow: none;
+            --ha-card-background: transparent;
         }
         button {
             font: inherit;
@@ -2462,7 +2675,8 @@ var cardStyles = [
         .row-end b {
             font-weight: 500;
         }
-        .row .warns {
+        .row .warns,
+        .look-line .warns {
             color: var(--run-warning);
         }
         .row.current .row-text b {
@@ -2636,6 +2850,7 @@ var READ_MS = 5 * MINUTE;
 var GATHER_MS = 200;
 var NARROW_PX = 400;
 var MENU = { side: 12, top: 66, rest: 78 };
+var LINE_OPTIONS = ["layout", "grid_options", "layout_options"];
 var DEFAULT_ICON = "mdi:progress-clock";
 var DASH = "\u2013";
 var HUNDREDTHS = { EUR: "", USD: "\xA2", GBP: "p", SEK: "\xF6re", NOK: "\xF8re", DKK: "\xF8re" };
@@ -2650,6 +2865,7 @@ var RunCycleCard = class extends i4 {
     this.starts = /* @__PURE__ */ new Map();
     this.tab = "runs";
     this.narrow = false;
+    this.lineFit = { rest: "words", label: true };
     this.toRead = /* @__PURE__ */ new Set();
     /** Counts each device's reads, so an answer that a later one has overtaken is dropped. */
     this.reads = /* @__PURE__ */ new Map();
@@ -2683,6 +2899,30 @@ var RunCycleCard = class extends i4 {
       if (drag?.part === "start" && id) {
         this.starts = drag.before === void 0 ? without(this.starts, id) : new Map(this.starts).set(id, drag.before);
       }
+    };
+    this.openWhole = () => {
+      const dialog = this.renderRoot.querySelector(".look-dialog");
+      const name = this.open();
+      if (!dialog || dialog.open || !name) {
+        return;
+      }
+      const inner = document.createElement("run-cycle-card");
+      const config = Object.fromEntries(Object.entries(this.config).filter(([key]) => !LINE_OPTIONS.includes(key)));
+      inner.setConfig({ ...config, devices: [name.entry_id] });
+      inner.names = this.names;
+      inner.devices = this.devices;
+      inner.hass = this.hass;
+      inner.toggleAttribute("in-dialog", true);
+      this.inner = inner;
+      dialog.replaceChildren(inner);
+      this.show(dialog);
+      void inner.updateComplete.then(this.place);
+    };
+    this.wholeClosed = () => {
+      this.stopPlacing();
+      this.inner = void 0;
+      this.renderRoot.querySelector(".whole")?.replaceChildren();
+      this.renderRoot.querySelector(".look-line")?.focus();
     };
     /** The history is over the whole card, and the menu under the header inside it. */
     this.place = () => {
@@ -2740,9 +2980,11 @@ var RunCycleCard = class extends i4 {
     }
     const unset = (value) => value === void 0 || value === null;
     const strange = [
+      ...unset(config.layout) || LAYOUTS.includes(config.layout) ? [] : ["layout"],
       ...unset(config.selector) || SELECTORS.includes(config.selector) ? [] : ["selector"],
       ...unset(config.chart_rows) || CHART_ROWS.includes(config.chart_rows) ? [] : ["chart_rows"],
-      ...unset(config.devices) || Array.isArray(config.devices) ? [] : ["devices"],
+      // The line has room for one device.
+      ...unset(config.devices) || Array.isArray(config.devices) && (config.layout !== "line" || config.devices.length < 2) ? [] : ["devices"],
       ...validListRows(config) ? [] : ["list_rows"],
       ...["price_low", "price_high"].filter((key) => !unset(config[key]) && typeof config[key] !== "number")
     ];
@@ -2767,6 +3009,9 @@ var RunCycleCard = class extends i4 {
   height() {
     const config = this.config ?? { type: "" };
     return cardHeight(config, this.names ? this.shown().length : config.devices?.length ?? 1);
+  }
+  isLine() {
+    return this.config?.layout === "line";
   }
   // ---- The card's life ----
   connectedCallback() {
@@ -2808,6 +3053,9 @@ var RunCycleCard = class extends i4 {
   }
   /** Home Assistant hands over a new `hass` on every state change, most of which the card doesn't show. */
   shouldUpdate(changed) {
+    if (this.inner && changed.has("hass")) {
+      this.inner.hass = this.hass;
+    }
     const before = changed.get("hass");
     if (!before || !this.hass) {
       return true;
@@ -2841,6 +3089,10 @@ var RunCycleCard = class extends i4 {
     if (card?.offsetWidth) {
       this.narrow = card.offsetWidth < NARROW_PX;
       fitSegments(this.renderRoot);
+      const fit = this.isLine() ? measureLine(card, this.lineFit) : this.lineFit;
+      if (fit.rest !== this.lineFit.rest) {
+        this.lineFit = fit;
+      }
     }
   }
   // ---- Reading ----
@@ -2907,7 +3159,8 @@ var RunCycleCard = class extends i4 {
   // ---- What there is to show ----
   shown() {
     const wanted = this.config?.devices;
-    return (this.names ?? []).filter((device) => !wanted || wanted.includes(device.entry_id));
+    const shown = (this.names ?? []).filter((device) => !wanted || wanted.includes(device.entry_id));
+    return this.isLine() ? shown.slice(0, 1) : shown;
   }
   /** The device that is open, the first one until another is chosen. */
   open() {
@@ -2951,8 +3204,10 @@ var RunCycleCard = class extends i4 {
       return A;
     }
     const name = this.open();
-    return b2`<ha-card class="look-dims ${this.narrow ? "narrow" : ""}" style="height: ${this.height()}px">
-            ${name ? this.whole(name) : this.names ? problem("setup", this.text(this.names.length ? "common.none_shown" : "common.no_devices")) : this.failed ? problem("unavailable", this.text("common.unavailable")) : A}
+    const line2 = this.isLine();
+    const kind = line2 ? "line" : this.narrow ? "look-dims narrow" : "look-dims";
+    return b2`<ha-card class=${kind} style="height: ${this.height()}px">
+            ${name ? line2 ? this.line(name) : this.whole(name) : this.names ? problem("setup", this.text(this.names.length ? "common.none_shown" : "common.no_devices"), { beside: line2 }) : this.failed ? problem("unavailable", this.text("common.unavailable"), { beside: line2 }) : A}
         </ha-card>`;
   }
   whole(name) {
@@ -3339,6 +3594,64 @@ var RunCycleCard = class extends i4 {
       small: this.text("row.costs", { cost: amount(cost), unit: device.unit, now: amount(costNow) })
     };
   }
+  // ---- The line and its dialog ----
+  /** One device in one row, which opens the whole card in a dialog. */
+  line(name) {
+    const device = this.devices.get(name.entry_id);
+    const { parts, state, color } = device ? this.lineTexts(device) : { parts: [], state: "", color: void 0 };
+    const own = this.config.title?.trim();
+    const label = [own, name.name, parts.map(({ long }) => long).join(", ")].filter(Boolean).join(", ");
+    return b2`<div
+                class="look-line look-line-inset look-fit-${this.lineFit.rest} ${state}"
+                style=${color ? `--run-cost: ${color}` : A}
+                role="button"
+                tabindex="0"
+                aria-haspopup="dialog"
+                aria-label=${label}
+                title=${label}
+                @click=${this.openWhole}
+                @keydown=${(event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        this.openWhole();
+      }
+    }}
+            >
+                <span class="look-disc"><ha-icon icon=${name.icon || DEFAULT_ICON}></ha-icon></span>
+                <span class="look-line-main">${own || name.name}</span>
+                ${lineRest(parts, this.lineFit)}
+            </div>
+            <dialog class="look-dialog whole" aria-label=${name.name} @close=${this.wholeClosed} @click=${this.besideDialog}></dialog>`;
+  }
+  /** What a line says after its name, its state as a class, and its cost's colour by the price of an average kilowatt-hour. */
+  lineTexts(device) {
+    const { now } = this;
+    const warning = (long) => ({ parts: [{ long, icon: "mdi:alert-outline", tone: "warns" }], state: "issue" });
+    if (device.run) {
+      const program2 = this.programOf(device, device.run);
+      const end = program2 && Date.parse(device.run.start) + program2.curve.length * MINUTE;
+      const icon = "mdi:progress-clock";
+      const part = !end ? { long: this.text("row.running"), icon } : end - now < MINUTE ? { long: this.text("row.ready_soon"), icon } : { long: this.text("row.ready_at", { time: this.clock(end) }), short: this.clock(end), icon };
+      return { parts: [part], state: "running" };
+    }
+    const { program, start, cost, problem: why } = this.outlook(device);
+    if (!program) {
+      return device.runs ? warning(this.text("row.name_runs")) : { parts: [{ long: this.text("row.no_programs") }], state: "" };
+    }
+    if (start === void 0) {
+      return device.priced ? warning(this.text(`row.${why ?? "prices"}`)) : { parts: [{ long: this.text("row.prices") }], state: "" };
+    }
+    const soon = start - now < MINUTE;
+    const time = this.clock(start);
+    const when = soon ? { long: this.text("row.start_now"), short: this.text("row.now") } : { long: this.text("row.at", { time }), short: time };
+    const parts = [{ ...when, icon: "mdi:clock-start" }];
+    if (cost !== void 0) {
+      parts.push({ long: `${this.amount(cost, device)} ${device.unit}`, tone: "cost" });
+    }
+    const energy = program.curve.reduce((sum, part) => sum + part, 0) / 1e3;
+    const color = cost === void 0 || !energy ? void 0 : priceColor(cost / energy, this.scaleOf(device));
+    return { parts, state: soon ? "best" : "waits", color };
+  }
   choose(id) {
     this.chosen = id;
     this.drag = void 0;
@@ -3376,8 +3689,12 @@ var RunCycleCard = class extends i4 {
     if (!dialog || dialog.open) {
       return;
     }
-    dialog.showModal();
+    this.show(dialog);
     markBar(this, dialog.querySelector(".look-scroll"));
+  }
+  /** Opens a dialog and keeps it in its place. */
+  show(dialog) {
+    dialog.showModal();
     this.place();
     this.placing.observe(dialog);
     window.addEventListener("resize", this.place);
@@ -3659,6 +3976,9 @@ __decorateClass([
 __decorateClass([
   r5()
 ], RunCycleCard.prototype, "narrow", 2);
+__decorateClass([
+  r5()
+], RunCycleCard.prototype, "lineFit", 2);
 function together(text) {
   return text.replaceAll(" ", "\xA0");
 }
