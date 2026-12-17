@@ -2733,6 +2733,10 @@ var cardStyles = [
             padding: 4px 12px;
             --look-pad: 12px;
         }
+        /* In 12 px of padding the scrollbar is 1 px out of its middle, so it stays off a row's lit area. */
+        :is(.narrow, .look-dialog.menu) .look-scroll {
+            --look-before-bar: 5px;
+        }
         .tabs {
             flex: none;
             display: flex;
