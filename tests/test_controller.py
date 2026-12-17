@@ -11,7 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.run_cycle_planner.const import DOMAIN
 
-from .conftest import Device
+from .conftest import Device, price_list
 
 NAMED = {"new_program": "Normal"}
 
@@ -277,6 +277,19 @@ async def test_prices_stay_while_their_sensor_is_away(hass: HomeAssistant, devic
     assert device.state("sensor.cheapest_start") == start
 
 
+async def test_a_start_now_moves_with_the_five_minute_steps(hass: HomeAssistant, device: Device, setup) -> None:
+    flat = lambda hour: 20  # noqa: E731
+    device.set("sensor.price", 20, prices_today=price_list("2026-01-10", flat), prices_tomorrow=price_list("2026-01-11", flat))
+    entry = await setup()
+    await device.run()
+    entry.runtime_data.change_run(entry.runtime_data.runs[0].id, NAMED)
+    assert dt_util.parse_datetime(device.state("sensor.cheapest_start")) == dt_util.parse_datetime("2026-01-10T19:06:00+02:00")
+    await device.pass_time(3)
+    assert dt_util.parse_datetime(device.state("sensor.cheapest_start")) == dt_util.parse_datetime("2026-01-10T19:06:00+02:00")
+    await device.pass_time(1)
+    assert dt_util.parse_datetime(device.state("sensor.cheapest_start")) == dt_util.parse_datetime("2026-01-10T19:10:00+02:00")
+
+
 async def test_a_usual_time_over_midnight(hass: HomeAssistant, device: Device, setup) -> None:
     entry = await setup(range_start="03:30:00", range_end="06:00:00")
     await device.run()
@@ -332,3 +345,24 @@ async def test_the_card_reads_and_changes(hass: HomeAssistant, device: Device, s
     assert (await _send("remove_program", entry_id=entry.entry_id, program_id=data["program"]))["success"]
     assert (await _send("device", entry_id=entry.entry_id))["result"]["programs"] == []
     assert (await _send("device", entry_id="nothing"))["error"]["code"] == "not_found"
+
+
+async def test_only_an_admin_changes_runs_and_programs(hass: HomeAssistant, device: Device, setup, hass_ws_client) -> None:
+    entry = await setup()
+    await device.run()
+    user = await hass.auth.async_create_user("Guest", group_ids=["system-users"])
+    refresh = await hass.auth.async_create_refresh_token(user, "https://example.com/app")
+    client = await hass_ws_client(hass, hass.auth.async_create_access_token(refresh))
+
+    async def _send(command: str, **data: Any) -> dict[str, Any]:
+        await client.send_json_auto_id({"type": f"{DOMAIN}/{command}", "entry_id": entry.entry_id, **data})
+        return await client.receive_json()
+
+    runs = (await _send("runs"))["result"]["runs"]
+    for command, data in (
+        ("change_run", {"run_id": runs[0]["id"], "new_program": "Normal"}),
+        ("rename_program", {"program_id": "any", "name": "Eco"}),
+        ("remove_program", {"program_id": "any"}),
+    ):
+        assert (await _send(command, **data))["error"]["code"] == "unauthorized"
+    assert (await _send("device"))["result"]["programs"] == []

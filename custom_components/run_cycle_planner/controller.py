@@ -30,7 +30,7 @@ from .const import (
     UNIT_HUNDREDTHS,
 )
 from .history import read_history
-from .planner import Plan, Problem, average_curve, cheapest_start, curve_cost, daily_ranges, recognize
+from .planner import STEP, Plan, Problem, average_curve, cheapest_start, curve_cost, daily_ranges, recognize
 from .prices import floor_slot, read_prices
 from .readings import is_on, program_of, read_number, read_power
 from .runs import MINUTE, Detector, OpenRun, Run
@@ -187,7 +187,9 @@ class Controller:
         finished = self.detector.advance(now)
         if now.minute % 15 == 0:
             self._read_price()
-        self._replan()
+        # Starts are planned on five-minute steps, and a change of prices or of the program replans at once.
+        if now.minute % (STEP // MINUTE) == 0:
+            self._replan()
         self._advanced(finished)
 
     @callback

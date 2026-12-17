@@ -118,6 +118,7 @@ def _change(connection: websocket_api.ActiveConnection, msg: dict[str, Any], cha
         vol.Optional("ignored"): bool,
     }
 )
+@websocket_api.require_admin
 @callback
 def ws_change_run(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Give a run a program, or ignore it."""
@@ -133,6 +134,7 @@ def ws_change_run(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
         vol.Required("name"): str,
     }
 )
+@websocket_api.require_admin
 @callback
 def ws_rename_program(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Change a program's name."""
@@ -143,6 +145,7 @@ def ws_rename_program(hass: HomeAssistant, connection: websocket_api.ActiveConne
 @websocket_api.websocket_command(
     {vol.Required("type"): f"{DOMAIN}/remove_program", vol.Required("entry_id"): str, vol.Required("program_id"): str}
 )
+@websocket_api.require_admin
 @callback
 def ws_remove_program(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Remove a program, but not its runs."""

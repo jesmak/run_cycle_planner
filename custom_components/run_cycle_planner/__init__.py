@@ -34,7 +34,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: PlannerConfigEntry) -> bool:
     """Set up a device."""
-    await async_add_card_resource(hass)
+    # Once a start, not once a device, so a resource set in YAML is warned about once. Marked only once it is done,
+    # so a device set up after a failure tries again.
+    if not hass.data.setdefault(DOMAIN, {}).get("card_resource"):
+        await async_add_card_resource(hass)
+        hass.data[DOMAIN]["card_resource"] = True
     controller = Controller(hass, entry)
     await controller.async_load()
     entry.runtime_data = controller
@@ -64,6 +68,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: PlannerConfigEntry) -> 
     # The card stays for as long as there is a device to show.
     if not hass.config_entries.async_entries(DOMAIN):
         await async_remove_card_resource(hass)
+        hass.data.get(DOMAIN, {}).pop("card_resource", None)
 
 
 async def _async_updated(hass: HomeAssistant, entry: PlannerConfigEntry) -> None:

@@ -104,6 +104,19 @@ async def test_the_card_stays_until_the_last_device_is_removed(hass: HomeAssista
     assert await hass.config_entries.async_remove(second.entry_id)
     await hass.async_block_till_done()
     assert await _urls(hass) == [OTHER]
+    # A device added after that brings it back.
+    third = MockConfigEntry(domain=DOMAIN, title="Dishwasher", options=dict(entry.options))
+    third.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(third.entry_id)
+    await hass.async_block_till_done()
+    assert await _urls(hass) == [OTHER, await _url(hass, CURRENT)]
+
+
+async def test_yaml_mode_asks_once_a_start_not_at_every_reload(hass: HomeAssistant, hass_storage, entry, caplog):
+    await _setup(hass, hass_storage, entry, [], yaml=True)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert len(_warnings(caplog)) == 1
 
 
 async def test_removing_the_last_device_in_yaml_mode_asks_to_remove_its_lines(hass: HomeAssistant, hass_storage, entry, caplog):
