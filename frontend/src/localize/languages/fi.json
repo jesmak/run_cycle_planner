@@ -6,6 +6,8 @@
         "invalid_option": "Tuntematon arvo asetuksessa {options}",
         "no_devices": "Lisää laite integraation asetuksista",
         "none_shown": "Valitse laitteet kortin asetuksista",
+        "missing_one": "Laitetta ei löydy",
+        "missing_other": "{count} laitetta ei löydy",
         "unavailable": "Laitteiden tiedot eivät ole juuri nyt saatavilla"
     },
     "card": {
@@ -89,7 +91,8 @@
         "no_runs": "Ei vielä ajoja",
         "no_programs": "Ei vielä ohjelmia",
         "name_in_use": "Samanniminen ohjelma on jo olemassa",
-        "failed": "Muutosta ei voitu tallentaa"
+        "failed": "Muutosta ei voitu tallentaa",
+        "unavailable": "Ajot ja ohjelmat eivät ole juuri nyt saatavilla"
     },
     "unit": {
         "hour": "t",
@@ -102,7 +105,7 @@
         "layout_line": "Rivi",
         "device": "Laite",
         "title": "Otsikko",
-        "title_helper": "Tyhjäksi jätettynä otsikkona näytetään laitteen nimi",
+        "title_helper": "Tyhjäksi jätettynä otsikkona näytetään laitteen nimi. Jos sisällöksi asetetaan välilyönti, otsikko piilotetaan.",
         "devices": "Laitteet",
         "devices_helper": "Kun kaikki on valittu, myös myöhemmin lisätyt laitteet näytetään",
         "selector": "Laitteen valitsin",

@@ -6,6 +6,8 @@
         "invalid_option": "Unknown value in {options}",
         "no_devices": "Add a device in the integration's settings",
         "none_shown": "Select the devices in the card's settings",
+        "missing_one": "Device not found",
+        "missing_other": "{count} devices not found",
         "unavailable": "The devices' data is not available right now"
     },
     "card": {
@@ -89,7 +91,8 @@
         "no_runs": "No runs yet",
         "no_programs": "No programs yet",
         "name_in_use": "A program with this name exists already",
-        "failed": "The change could not be saved"
+        "failed": "The change could not be saved",
+        "unavailable": "The runs and the programs are not available right now"
     },
     "unit": {
         "hour": "h",
@@ -102,7 +105,7 @@
         "layout_line": "Line",
         "device": "Device",
         "title": "Title",
-        "title_helper": "Left empty, the title shown is the device's name",
+        "title_helper": "Left empty, the title shown is the device's name. If a space is set as its content, the title is hidden.",
         "devices": "Devices",
         "devices_helper": "With all of them selected, a device added later is shown too",
         "selector": "Device selector",

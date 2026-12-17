@@ -881,6 +881,8 @@ var en_default = {
     invalid_option: "Unknown value in {options}",
     no_devices: "Add a device in the integration's settings",
     none_shown: "Select the devices in the card's settings",
+    missing_one: "Device not found",
+    missing_other: "{count} devices not found",
     unavailable: "The devices' data is not available right now"
   },
   card: {
@@ -964,7 +966,8 @@ var en_default = {
     no_runs: "No runs yet",
     no_programs: "No programs yet",
     name_in_use: "A program with this name exists already",
-    failed: "The change could not be saved"
+    failed: "The change could not be saved",
+    unavailable: "The runs and the programs are not available right now"
   },
   unit: {
     hour: "h",
@@ -977,7 +980,7 @@ var en_default = {
     layout_line: "Line",
     device: "Device",
     title: "Title",
-    title_helper: "Left empty, the title shown is the device's name",
+    title_helper: "Left empty, the title shown is the device's name. If a space is set as its content, the title is hidden.",
     devices: "Devices",
     devices_helper: "With all of them selected, a device added later is shown too",
     selector: "Device selector",
@@ -1002,6 +1005,8 @@ var fi_default = {
     invalid_option: "Tuntematon arvo asetuksessa {options}",
     no_devices: "Lis\xE4\xE4 laite integraation asetuksista",
     none_shown: "Valitse laitteet kortin asetuksista",
+    missing_one: "Laitetta ei l\xF6ydy",
+    missing_other: "{count} laitetta ei l\xF6ydy",
     unavailable: "Laitteiden tiedot eiv\xE4t ole juuri nyt saatavilla"
   },
   card: {
@@ -1085,7 +1090,8 @@ var fi_default = {
     no_runs: "Ei viel\xE4 ajoja",
     no_programs: "Ei viel\xE4 ohjelmia",
     name_in_use: "Samanniminen ohjelma on jo olemassa",
-    failed: "Muutosta ei voitu tallentaa"
+    failed: "Muutosta ei voitu tallentaa",
+    unavailable: "Ajot ja ohjelmat eiv\xE4t ole juuri nyt saatavilla"
   },
   unit: {
     hour: "t",
@@ -1098,7 +1104,7 @@ var fi_default = {
     layout_line: "Rivi",
     device: "Laite",
     title: "Otsikko",
-    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n laitteen nimi",
+    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n laitteen nimi. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan.",
     devices: "Laitteet",
     devices_helper: "Kun kaikki on valittu, my\xF6s my\xF6hemmin lis\xE4tyt laitteet n\xE4ytet\xE4\xE4n",
     selector: "Laitteen valitsin",
@@ -2196,8 +2202,7 @@ var cardStyles = [
             flex: none;
         }
 
-        /* The line, and the whole card in its dialog, which draws no frame of its own, as the dialog is its card. Set on
-           the card, not on the dialog, whose own background reads the same variable. */
+        /* The line */
         ha-card.line {
             padding: 0;
             gap: 0;
@@ -2235,10 +2240,12 @@ var cardStyles = [
             flex: none;
             width: 100%;
         }
+        /* The whole card in the line's dialog draws no frame of its own, as the dialog is its card. The background is set
+           itself, not as its variable, which a dialog inside the card reads for its own. */
         :host([in-dialog]) ha-card {
             --ha-card-border-width: 0;
             --ha-card-box-shadow: none;
-            --ha-card-background: transparent;
+            background: none;
         }
         button {
             font: inherit;
@@ -2299,6 +2306,9 @@ var cardStyles = [
         /* The icon ends where the parts under it do. */
         .look-header .icon-button {
             margin-inline-end: -6px;
+        }
+        .look-header .icon-button:not(:last-child) {
+            margin-inline-end: 0;
         }
         .look-header .icon-button.close {
             width: 40px;
@@ -2716,6 +2726,9 @@ var cardStyles = [
             margin-inline-start: -6px;
             padding-inline-start: 6px;
         }
+        .look-dialog > .look-message {
+            padding: 16px 0;
+        }
         .look-dialog.menu {
             padding: 4px 12px;
             --look-pad: 12px;
@@ -2863,6 +2876,7 @@ var RunCycleCard = class extends i4 {
     this.now = Date.now();
     this.ranges = /* @__PURE__ */ new Map();
     this.starts = /* @__PURE__ */ new Map();
+    this.historyFailed = false;
     this.tab = "runs";
     this.narrow = false;
     this.lineFit = { rest: "words", label: true };
@@ -2964,6 +2978,7 @@ var RunCycleCard = class extends i4 {
     };
     // ---- Texts ----
     this.formats = /* @__PURE__ */ new Map();
+    this.numbers = /* @__PURE__ */ new Map();
     this.clocks = /* @__PURE__ */ new Map();
     new SideScroll(this, () => this.renderRoot?.querySelectorAll(".look-side-scroll") ?? []);
   }
@@ -3004,7 +3019,7 @@ var RunCycleCard = class extends i4 {
    */
   getGridOptions() {
     const rows = (this.height() + 8) / 64;
-    return { columns: 12, min_columns: 12, min_rows: rows, max_rows: rows };
+    return { columns: 12, min_columns: 12, max_columns: 12, min_rows: rows, max_rows: rows };
   }
   height() {
     const config = this.config ?? { type: "" };
@@ -3040,7 +3055,7 @@ var RunCycleCard = class extends i4 {
     if (!this.drag) {
       this.now = Date.now();
     }
-    if (this.failed || this.now - this.namesAt >= READ_MS) {
+    if (this.failed || !this.open() || this.now - this.namesAt >= READ_MS) {
       void this.readNames();
       return;
     }
@@ -3153,7 +3168,7 @@ var RunCycleCard = class extends i4 {
         this.history = history;
       }
     } catch {
-      this.wrong = "failed";
+      this.historyFailed || (this.historyFailed = read2 === this.historyReads);
     }
   }
   // ---- What there is to show ----
@@ -3207,8 +3222,43 @@ var RunCycleCard = class extends i4 {
     const line2 = this.isLine();
     const kind = line2 ? "line" : this.narrow ? "look-dims narrow" : "look-dims";
     return b2`<ha-card class=${kind} style="height: ${this.height()}px">
-            ${name ? line2 ? this.line(name) : this.whole(name) : this.names ? problem("setup", this.text(this.names.length ? "common.none_shown" : "common.no_devices"), { beside: line2 }) : this.failed ? problem("unavailable", this.text("common.unavailable"), { beside: line2 }) : A}
+            ${name ? line2 ? this.line(name) : this.whole(name) : this.names || this.failed ? b2`${line2 ? A : this.ownHeader()} ${this.trouble(line2)}` : A}
+            ${line2 ? b2`<dialog
+                          class="look-dialog whole"
+                          aria-label=${name?.name ?? A}
+                          @close=${this.wholeClosed}
+                          @click=${this.besideDialog}
+                      ></dialog>` : A}
         </ha-card>`;
+  }
+  /** Why there is no device to show. */
+  trouble(beside) {
+    if (!this.names) {
+      return problem("unavailable", this.text("common.unavailable"), { beside });
+    }
+    const ids = this.config?.devices ?? [];
+    if (ids.length) {
+      const text = ids.length === 1 ? this.text("common.missing_one") : this.text("common.missing_other", { count: String(ids.length) });
+      return problem("missing", text, { ids, beside });
+    }
+    return problem("setup", this.text(this.names.length ? "common.none_shown" : "common.no_devices"), { beside });
+  }
+  /** The title the configuration itself has, empty for none, or undefined for the device's name. */
+  ownTitle() {
+    const title = this.config?.title;
+    return title === void 0 ? void 0 : String(title).trim();
+  }
+  /** The header over a problem, with only the title that the configuration itself has, and a dialog's button. */
+  ownHeader() {
+    const own = this.ownTitle();
+    return own || this.inDialog() ? b2`<div class="look-header"><span class="look-title" title=${own || A}>${own}</span>${this.closeButton()}</div>` : A;
+  }
+  /** Whether this is the whole card in a line's dialog, which then has the dialog's close button in its header. */
+  inDialog() {
+    return this.hasAttribute("in-dialog");
+  }
+  closeButton() {
+    return this.inDialog() ? this.iconButton("mdi:close", this.text("card.close"), () => this.closest("dialog")?.close(), "close") : A;
   }
   whole(name) {
     const device = this.devices.get(name.entry_id);
@@ -3232,7 +3282,8 @@ var RunCycleCard = class extends i4 {
         ></span>`;
   }
   header(name, device, menu) {
-    const own = this.config.title?.trim();
+    const own = this.ownTitle();
+    const title = own ?? name.name;
     const program = device && (device.run ? this.programOf(device, device.run) : device.programs.find(({ id }) => id === device.program));
     const energy = program && program.curve.reduce((sum, part) => sum + part, 0) / 1e3;
     const about = program ? `${this.duration(program.curve.length * MINUTE)}, ${this.number(energy, 1)} kWh` : device?.run?.program_name ?? "";
@@ -3248,8 +3299,8 @@ var RunCycleCard = class extends i4 {
                       ></button>` : A}
             <div class="look-header">
                 ${this.disc(name)}
-                <span class="look-title" title=${own || name.name}>${own || name.name}${menu && !own ? opens : A}</span>
-                ${this.iconButton("mdi:history", this.text("card.runs_and_programs"), () => this.openHistory())}
+                <span class="look-title" title=${title}>${title}${menu && !own ? opens : A}</span>
+                ${this.iconButton("mdi:history", this.text("card.runs_and_programs"), () => this.openHistory())} ${this.closeButton()}
             </div>
             <div class="look-sub" title=${sub}>${sub}${menu && own ? opens : A}</div>
         </div>`;
@@ -3599,29 +3650,28 @@ var RunCycleCard = class extends i4 {
   line(name) {
     const device = this.devices.get(name.entry_id);
     const { parts, state, color } = device ? this.lineTexts(device) : { parts: [], state: "", color: void 0 };
-    const own = this.config.title?.trim();
+    const own = this.ownTitle();
     const label = [own, name.name, parts.map(({ long }) => long).join(", ")].filter(Boolean).join(", ");
     return b2`<div
-                class="look-line look-line-inset look-fit-${this.lineFit.rest} ${state}"
-                style=${color ? `--run-cost: ${color}` : A}
-                role="button"
-                tabindex="0"
-                aria-haspopup="dialog"
-                aria-label=${label}
-                title=${label}
-                @click=${this.openWhole}
-                @keydown=${(event) => {
+            class="look-line look-line-inset look-fit-${this.lineFit.rest} ${state}"
+            style=${color ? `--run-cost: ${color}` : A}
+            role="button"
+            tabindex="0"
+            aria-haspopup="dialog"
+            aria-label=${label}
+            title=${label}
+            @click=${this.openWhole}
+            @keydown=${(event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         this.openWhole();
       }
     }}
-            >
-                <span class="look-disc"><ha-icon icon=${name.icon || DEFAULT_ICON}></ha-icon></span>
-                <span class="look-line-main">${own || name.name}</span>
-                ${lineRest(parts, this.lineFit)}
-            </div>
-            <dialog class="look-dialog whole" aria-label=${name.name} @close=${this.wholeClosed} @click=${this.besideDialog}></dialog>`;
+        >
+            <span class="look-disc"><ha-icon icon=${name.icon || DEFAULT_ICON}></ha-icon></span>
+            <span class="look-line-main">${own || name.name}</span>
+            ${lineRest(parts, this.lineFit)}
+        </div>`;
   }
   /** What a line says after its name, its state as a class, and its cost's colour by the price of an average kilowatt-hour. */
   lineTexts(device) {
@@ -3708,6 +3758,7 @@ var RunCycleCard = class extends i4 {
   // ---- The history ----
   openHistory() {
     this.history = void 0;
+    this.historyFailed = false;
     this.tab = "runs";
     void this.readHistory();
     void this.openDialog("history");
@@ -3737,9 +3788,9 @@ var RunCycleCard = class extends i4 {
                     >${this.iconButton("mdi:close", this.text("card.close"), this.closeDialog, "close")}
                 </div>
                 <div class="tabs" role="tablist">${tabs}</div>
-                <div class="look-scroll">
-                    ${items?.length ? items : history ? nothingToShow("mdi:history", this.text(`history.no_${tab}`)) : this.wrong ? this.error() : A}
-                </div>`
+                ${!history && this.historyFailed ? problem("unavailable", this.text("history.unavailable")) : b2`<div class="look-scroll">
+                              ${items?.length ? items : history ? nothingToShow("mdi:history", this.text(`history.no_${tab}`)) : A}
+                          </div>`}`
     );
   }
   edit(id) {
@@ -3906,7 +3957,13 @@ var RunCycleCard = class extends i4 {
     ].join(" ");
   }
   number(value, digits) {
-    return new Intl.NumberFormat(this.language(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+    const key = `${this.language()} ${digits}`;
+    let format = this.numbers.get(key);
+    if (!format) {
+      format = new Intl.NumberFormat(this.language(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+      this.numbers.set(key, format);
+    }
+    return format.format(value);
   }
   /** A cost without its unit, in hundredths to the nearest one unless it is small, and in whole currency to two decimals. */
   amount(value, device) {
@@ -3961,6 +4018,9 @@ __decorateClass([
 __decorateClass([
   r5()
 ], RunCycleCard.prototype, "history", 2);
+__decorateClass([
+  r5()
+], RunCycleCard.prototype, "historyFailed", 2);
 __decorateClass([
   r5()
 ], RunCycleCard.prototype, "tab", 2);

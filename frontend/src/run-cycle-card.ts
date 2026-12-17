@@ -85,6 +85,7 @@ export class RunCycleCard extends LitElement {
     @state() private drag?: Drag;
     @state() private dialog?: "history" | "menu";
     @state() private history?: History;
+    @state() private historyFailed = false;
     @state() private tab: "runs" | "programs" = "runs";
     /** The run or the program whose settings are open in the history, and what went wrong changing it. */
     @state() private edited?: string;
@@ -156,7 +157,7 @@ export class RunCycleCard extends LitElement {
      */
     public getGridOptions(): Record<string, unknown> {
         const rows = (this.height() + 8) / 64;
-        return { columns: 12, min_columns: 12, min_rows: rows, max_rows: rows };
+        return { columns: 12, min_columns: 12, max_columns: 12, min_rows: rows, max_rows: rows };
     }
 
     private height(): number {
@@ -201,7 +202,8 @@ export class RunCycleCard extends LitElement {
         if (!this.drag) {
             this.now = Date.now();
         }
-        if (this.failed || this.now - this.namesAt >= READ_MS) {
+        // Without a device to show, the integration may still be starting.
+        if (this.failed || !this.open() || this.now - this.namesAt >= READ_MS) {
             void this.readNames();
             return;
         }
@@ -326,7 +328,7 @@ export class RunCycleCard extends LitElement {
                 this.history = history;
             }
         } catch {
-            this.wrong = "failed";
+            this.historyFailed ||= read === this.historyReads;
         }
     }
 
@@ -395,13 +397,60 @@ export class RunCycleCard extends LitElement {
                     ? line
                         ? this.line(name)
                         : this.whole(name)
-                    : this.names
-                      ? problem("setup", this.text(this.names.length ? "common.none_shown" : "common.no_devices"), { beside: line })
-                      : this.failed
-                        ? problem("unavailable", this.text("common.unavailable"), { beside: line })
-                        : nothing
+                    : this.names || this.failed
+                      ? html`${line ? nothing : this.ownHeader()} ${this.trouble(line)}`
+                      : nothing
+            }
+            ${
+                line
+                    ? html`<dialog
+                          class="look-dialog whole"
+                          aria-label=${name?.name ?? nothing}
+                          @close=${this.wholeClosed}
+                          @click=${this.besideDialog}
+                      ></dialog>`
+                    : nothing
             }
         </ha-card>`;
+    }
+
+    /** Why there is no device to show. */
+    private trouble(beside: boolean): TemplateResult {
+        if (!this.names) {
+            return problem("unavailable", this.text("common.unavailable"), { beside });
+        }
+        const ids = this.config?.devices ?? [];
+        if (ids.length) {
+            const text =
+                ids.length === 1 ? this.text("common.missing_one") : this.text("common.missing_other", { count: String(ids.length) });
+            return problem("missing", text, { ids, beside });
+        }
+        return problem("setup", this.text(this.names.length ? "common.none_shown" : "common.no_devices"), { beside });
+    }
+
+    /** The title the configuration itself has, empty for none, or undefined for the device's name. */
+    private ownTitle(): string | undefined {
+        const title = this.config?.title;
+        return title === undefined ? undefined : String(title).trim();
+    }
+
+    /** The header over a problem, with only the title that the configuration itself has, and a dialog's button. */
+    private ownHeader(): TemplateResult | typeof nothing {
+        const own = this.ownTitle();
+        return own || this.inDialog()
+            ? html`<div class="look-header"><span class="look-title" title=${own || nothing}>${own}</span>${this.closeButton()}</div>`
+            : nothing;
+    }
+
+    /** Whether this is the whole card in a line's dialog, which then has the dialog's close button in its header. */
+    private inDialog(): boolean {
+        return this.hasAttribute("in-dialog");
+    }
+
+    private closeButton(): TemplateResult | typeof nothing {
+        return this.inDialog()
+            ? this.iconButton("mdi:close", this.text("card.close"), () => this.closest("dialog")?.close(), "close")
+            : nothing;
     }
 
     private whole(name: DeviceName): TemplateResult {
@@ -432,7 +481,8 @@ export class RunCycleCard extends LitElement {
     }
 
     private header(name: DeviceName, device: Device | undefined, menu: boolean): TemplateResult {
-        const own = this.config!.title?.trim();
+        const own = this.ownTitle();
+        const title = own ?? name.name;
         const program =
             device && (device.run ? this.programOf(device, device.run) : device.programs.find(({ id }) => id === device.program));
         const energy = program && program.curve.reduce((sum, part) => sum + part, 0) / 1000;
@@ -455,8 +505,8 @@ export class RunCycleCard extends LitElement {
             }
             <div class="look-header">
                 ${this.disc(name)}
-                <span class="look-title" title=${own || name.name}>${own || name.name}${menu && !own ? opens : nothing}</span>
-                ${this.iconButton("mdi:history", this.text("card.runs_and_programs"), () => this.openHistory())}
+                <span class="look-title" title=${title}>${title}${menu && !own ? opens : nothing}</span>
+                ${this.iconButton("mdi:history", this.text("card.runs_and_programs"), () => this.openHistory())} ${this.closeButton()}
             </div>
             <div class="look-sub" title=${sub}>${sub}${menu && own ? opens : nothing}</div>
         </div>`;
@@ -913,29 +963,28 @@ export class RunCycleCard extends LitElement {
     private line(name: DeviceName): TemplateResult {
         const device = this.devices.get(name.entry_id);
         const { parts, state, color } = device ? this.lineTexts(device) : { parts: [], state: "", color: undefined };
-        const own = this.config!.title?.trim();
+        const own = this.ownTitle();
         const label = [own, name.name, parts.map(({ long }) => long).join(", ")].filter(Boolean).join(", ");
         return html`<div
-                class="look-line look-line-inset look-fit-${this.lineFit.rest} ${state}"
-                style=${color ? `--run-cost: ${color}` : nothing}
-                role="button"
-                tabindex="0"
-                aria-haspopup="dialog"
-                aria-label=${label}
-                title=${label}
-                @click=${this.openWhole}
-                @keydown=${(event: KeyboardEvent) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        this.openWhole();
-                    }
-                }}
-            >
-                <span class="look-disc"><ha-icon icon=${name.icon || DEFAULT_ICON}></ha-icon></span>
-                <span class="look-line-main">${own || name.name}</span>
-                ${lineRest(parts, this.lineFit)}
-            </div>
-            <dialog class="look-dialog whole" aria-label=${name.name} @close=${this.wholeClosed} @click=${this.besideDialog}></dialog>`;
+            class="look-line look-line-inset look-fit-${this.lineFit.rest} ${state}"
+            style=${color ? `--run-cost: ${color}` : nothing}
+            role="button"
+            tabindex="0"
+            aria-haspopup="dialog"
+            aria-label=${label}
+            title=${label}
+            @click=${this.openWhole}
+            @keydown=${(event: KeyboardEvent) => {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    this.openWhole();
+                }
+            }}
+        >
+            <span class="look-disc"><ha-icon icon=${name.icon || DEFAULT_ICON}></ha-icon></span>
+            <span class="look-line-main">${own || name.name}</span>
+            ${lineRest(parts, this.lineFit)}
+        </div>`;
     }
 
     /** What a line says after its name, its state as a class, and its cost's colour by the price of an average kilowatt-hour. */
@@ -1111,6 +1160,7 @@ export class RunCycleCard extends LitElement {
 
     private openHistory(): void {
         this.history = undefined;
+        this.historyFailed = false;
         this.tab = "runs";
         void this.readHistory();
         void this.openDialog("history");
@@ -1143,17 +1193,13 @@ export class RunCycleCard extends LitElement {
                     >${this.iconButton("mdi:close", this.text("card.close"), this.closeDialog, "close")}
                 </div>
                 <div class="tabs" role="tablist">${tabs}</div>
-                <div class="look-scroll">
-                    ${
-                        items?.length
-                            ? items
-                            : history
-                              ? nothingToShow("mdi:history", this.text(`history.no_${tab}`))
-                              : this.wrong
-                                ? this.error()
-                                : nothing
-                    }
-                </div>`,
+                ${
+                    !history && this.historyFailed
+                        ? problem("unavailable", this.text("history.unavailable"))
+                        : html`<div class="look-scroll">
+                              ${items?.length ? items : history ? nothingToShow("mdi:history", this.text(`history.no_${tab}`)) : nothing}
+                          </div>`
+                }`,
         );
     }
 
@@ -1302,6 +1348,7 @@ export class RunCycleCard extends LitElement {
     // ---- Texts ----
 
     private readonly formats = new Map<string, Intl.DateTimeFormat>();
+    private readonly numbers = new Map<string, Intl.NumberFormat>();
     private readonly clocks = new Map<string | undefined, boolean>();
 
     /** Formatters are kept, as making one is slow and a chart needs many times each time it is drawn. */
@@ -1353,7 +1400,13 @@ export class RunCycleCard extends LitElement {
     }
 
     private number(value: number, digits: number): string {
-        return new Intl.NumberFormat(this.language(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+        const key = `${this.language()} ${digits}`;
+        let format = this.numbers.get(key);
+        if (!format) {
+            format = new Intl.NumberFormat(this.language(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+            this.numbers.set(key, format);
+        }
+        return format.format(value);
     }
 
     /** A cost without its unit, in hundredths to the nearest one unless it is small, and in whole currency to two decimals. */

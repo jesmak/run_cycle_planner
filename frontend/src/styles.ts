@@ -39,8 +39,7 @@ export const cardStyles = [
             flex: none;
         }
 
-        /* The line, and the whole card in its dialog, which draws no frame of its own, as the dialog is its card. Set on
-           the card, not on the dialog, whose own background reads the same variable. */
+        /* The line */
         ha-card.line {
             padding: 0;
             gap: 0;
@@ -78,10 +77,12 @@ export const cardStyles = [
             flex: none;
             width: 100%;
         }
+        /* The whole card in the line's dialog draws no frame of its own, as the dialog is its card. The background is set
+           itself, not as its variable, which a dialog inside the card reads for its own. */
         :host([in-dialog]) ha-card {
             --ha-card-border-width: 0;
             --ha-card-box-shadow: none;
-            --ha-card-background: transparent;
+            background: none;
         }
         button {
             font: inherit;
@@ -142,6 +143,9 @@ export const cardStyles = [
         /* The icon ends where the parts under it do. */
         .look-header .icon-button {
             margin-inline-end: -6px;
+        }
+        .look-header .icon-button:not(:last-child) {
+            margin-inline-end: 0;
         }
         .look-header .icon-button.close {
             width: 40px;
@@ -558,6 +562,9 @@ export const cardStyles = [
             min-height: 0;
             margin-inline-start: -6px;
             padding-inline-start: 6px;
+        }
+        .look-dialog > .look-message {
+            padding: 16px 0;
         }
         .look-dialog.menu {
             padding: 4px 12px;

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { HomeAssistant } from "../src/hass";
 import "../src/run-cycle-card";
-import type { DeviceData } from "../src/types";
+import type { DeviceData, History } from "../src/types";
 
 const MINUTE = 60_000;
 const NOW = Date.parse("2026-03-10T10:00:00Z");
@@ -93,6 +93,103 @@ it("is one device in one row, which opens its whole card", async () => {
     element.hass = later;
     await element.updateComplete;
     expect(whole.hass).toBe(later);
+});
+
+/** The card's `hass` with an integration that answers with these devices, or fails, and with these runs, or fails. */
+const answering = (element: { hass?: HomeAssistant }, devices?: DeviceData[], history?: History) =>
+    ({
+        ...element.hass!,
+        callWS: ({ type, entry_id }: Record<string, unknown>) => {
+            const answer = String(type).endsWith("/devices")
+                ? devices
+                : String(type).endsWith("/runs")
+                  ? history
+                  : devices?.find((each) => each.entry_id === entry_id);
+            return answer ? Promise.resolve(answer) : Promise.reject(new Error());
+        },
+    }) as unknown as HomeAssistant;
+
+const settle = async (element: { updateComplete: Promise<boolean> }) => {
+    for (let round = 0; round < 10; round++) {
+        await Promise.resolve();
+        await element.updateComplete;
+    }
+};
+
+it("closes the line's dialog from its button, also when the device is gone", async () => {
+    const { element } = await card([device("washer")], { layout: "line", devices: ["washer"] });
+    const root = element.shadowRoot!;
+    const dialog = root.querySelector("dialog")!;
+    root.querySelector<HTMLElement>(".look-line")!.click();
+    const whole = dialog.querySelector("run-cycle-card")!;
+    await whole.updateComplete;
+    expect(whole.shadowRoot!.querySelectorAll(".look-header .icon-button")).toHaveLength(2);
+    element.hass = answering(element, [device("dryer")]);
+    await settle(element);
+    vi.advanceTimersByTime(6 * MINUTE);
+    await settle(element);
+    await settle(whole);
+    expect(root.querySelector(".look-line")).toBeNull();
+    expect(root.querySelector("dialog")!.open).toBe(true);
+    expect(whole.shadowRoot!.querySelector(".look-message-words")!.textContent).toBe("Device not found");
+    whole.shadowRoot!.querySelector<HTMLElement>(".close")!.click();
+    expect(root.querySelector("dialog")!.open).toBe(false);
+});
+
+it("tells why there is no device to show, under the title it was given", async () => {
+    const said = async (devices: DeviceData[], config: Record<string, unknown>) => {
+        const { element, text } = await card(devices, config);
+        element.remove();
+        return [text(".look-title")[0], text(".look-message-words")[0], text(".look-ids > div")];
+    };
+    expect(await said([], {})).toEqual([undefined, "Add a device in the integration's settings", []]);
+    expect(await said([device("washer")], { devices: [] })).toEqual([undefined, "Select the devices in the card's settings", []]);
+    expect(await said([device("washer")], { devices: ["gone"] })).toEqual([undefined, "Device not found", ["gone"]]);
+    expect(await said([], { devices: ["a", "b"], title: "Laundry" })).toEqual(["Laundry", "2 devices not found", ["a", "b"]]);
+});
+
+it("looks again soon for a device that isn't there yet", async () => {
+    const { element, text } = await card([], { devices: ["washer"] });
+    element.hass = answering(element, [device("washer")]);
+    vi.advanceTimersByTime(20_000);
+    await settle(element);
+    expect(text(".look-title")).toEqual(["washer"]);
+});
+
+it("has the device's name as its title, or one of its own, or none", async () => {
+    const said = async (config: Record<string, unknown>) => {
+        const { element, text } = await card([device("washer")], config);
+        element.remove();
+        return [...text(".look-title"), ...text(".look-sub")];
+    };
+    expect(await said({})).toEqual(["washer", "1 h, 1.0 kWh"]);
+    expect(await said({ title: "Laundry" })).toEqual(["Laundry", "washer, 1 h, 1.0 kWh"]);
+    expect(await said({ title: " " })).toEqual(["", "1 h, 1.0 kWh"]);
+    const { text } = await card([device("washer")], { layout: "line", title: " " });
+    expect(text(".look-line-main")).toEqual(["washer"]);
+});
+
+it("says that the runs can't be read, and shows them once they can", async () => {
+    const { element, text } = await card([device("washer")]);
+    const button = () => element.shadowRoot!.querySelector<HTMLElement>(".look-header .icon-button")!;
+    element.hass = answering(element, [device("washer")]);
+    button().click();
+    await settle(element);
+    expect(text(".look-message-words")).toEqual(["The runs and the programs are not available right now"]);
+    element.shadowRoot!.querySelector<HTMLElement>(".close")!.click();
+    element.hass = answering(element, [device("washer")], { runs: [], programs: [] });
+    button().click();
+    await settle(element);
+    expect(text(".look-message-words")).toEqual(["No runs yet"]);
+});
+
+it("makes no formatter anew on a redraw", async () => {
+    const { element } = await card([device("washer"), device("dryer")]);
+    const made = [vi.spyOn(Intl, "DateTimeFormat"), vi.spyOn(Intl, "NumberFormat")];
+    element.requestUpdate();
+    await element.updateComplete;
+    expect(made.map((spy) => spy.mock.calls.length)).toEqual([0, 0]);
+    made.forEach((spy) => spy.mockRestore());
 });
 
 it("says in a line what it waits for", async () => {
