@@ -2,7 +2,7 @@ import { css } from "lit";
 
 import { lookDialog, lookHeader, lookLine, lookMessage, lookPills, lookPlot, lookScroll, lookSegments } from "./look";
 import { sideScrollStyles } from "./side-scroll";
-import { ADVICE, GAP, SLIDER } from "./types";
+import { ADVICE, GAP, PILLS, SLIDER } from "./types";
 
 export const cardStyles = [
     lookHeader,
@@ -159,16 +159,13 @@ export const cardStyles = [
             color: var(--run-warning);
         }
 
-        /* A row of pills keeps its place without any. */
+        /* A row of pills keeps its place without any, except during a run. */
         .look-pills {
             flex-wrap: nowrap;
             height: 26px;
         }
         .look-pill:disabled {
             cursor: default;
-        }
-        .look-pill:disabled:not(.on) {
-            opacity: 0.45;
         }
 
         /* The banner and the tiles */
@@ -177,6 +174,10 @@ export const cardStyles = [
             display: flex;
             flex-direction: column;
             gap: ${GAP}px;
+        }
+        /* Without pills over it. */
+        .advice.tall {
+            height: ${PILLS + GAP + ADVICE}px;
         }
         .banner {
             flex: 1 1 0;
@@ -203,6 +204,13 @@ export const cardStyles = [
         .banner-text {
             flex: 1 1 auto;
             min-width: 0;
+        }
+        .banner .power {
+            flex: none;
+            font-size: 16px;
+            line-height: 24px;
+            font-weight: 500;
+            white-space: nowrap;
         }
         .banner b {
             display: block;

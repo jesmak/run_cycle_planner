@@ -13,6 +13,11 @@ from .runs import MINUTE
 STEP = timedelta(minutes=5)
 # How far a run may be from a program's average to be one of it: in length, in energy, and in when the energy is used.
 _LENGTH_OFF, _ENERGY_OFF, _CURVE_OFF = 0.1, 0.15, 0.25
+# How far the beginning of a run may be from its program's, and how much further the others have to be: this many times as
+# far and by this much at least. The same program twice has been 0.04 to 0.09 apart after its first minutes.
+_BEGINNING_OFF, _TIMES_FURTHER, _FURTHER = 0.12, 2, 0.03
+# A run goes on up to this much slower or faster than its program.
+_SPEEDS = (0.9, 0.95, 1, 1.05, 1.1)
 
 
 class Problem(StrEnum):
@@ -67,6 +72,35 @@ def _alike(curve: Sequence[float], average: Sequence[float]) -> bool:
         return False
     off = sum(abs(one - other) for one, other in zip(stretched(curve, len(average)), average, strict=True))
     return off <= _CURVE_OFF * (energy + usual)
+
+
+def guess(curve: Sequence[float], programs: Mapping[str, Sequence[float]], unnamed: Iterable[Sequence[float]]) -> str | None:
+    """Return the program that a run has begun like, when it isn't nearly as much like any other.
+
+    The others include the earlier runs without a program, as programs can begin alike and end at quite different times.
+    """
+    if not programs or not any(curve):
+        return None
+    apart = {program: _beginnings_off(curve, average) for program, average in programs.items()}
+    best = min(apart, key=lambda program: apart[program])
+    average = programs[best]
+    if apart[best] > _BEGINNING_OFF or len(curve) > (1 + _LENGTH_OFF) * len(average):
+        return None
+    enough = min(max(_TIMES_FURTHER * apart[best], apart[best] + _FURTHER), _BEGINNING_OFF)
+    if any(off <= enough for program, off in apart.items() if program != best):
+        return None
+    return None if any(not _alike(other, average) and _beginnings_off(curve, other) <= enough for other in unnamed) else best
+
+
+def _beginnings_off(curve: Sequence[float], other: Sequence[float]) -> float:
+    """Return how far a run is from the beginning of another, from 0 for the same to 1 for nothing in common."""
+    least = 1.0
+    for speed in _SPEEDS:
+        beginning = stretched(other, round(len(other) * speed))[: len(curve)]
+        beginning += [0.0] * (len(curve) - len(beginning))
+        energy = sum(curve) + sum(beginning)
+        least = min(least, sum(abs(one - two) for one, two in zip(curve, beginning, strict=True)) / energy)
+    return least
 
 
 def curve_cost(curve: Sequence[float], start: datetime, prices: Mapping[datetime, float]) -> float | None:

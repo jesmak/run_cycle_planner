@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
-from .const import CONF_ICON, CONF_PRICE_ENTITY, CONF_SHOWN_ENTITIES, CONF_WARNING_ENTITIES, CURVES_KEPT, DOMAIN
+from .const import CONF_ICON, CONF_POWER_ENTITY, CONF_PRICE_ENTITY, CONF_SHOWN_ENTITIES, CONF_WARNING_ENTITIES, CURVES_KEPT, DOMAIN
 from .controller import Controller
 
 
@@ -67,9 +67,11 @@ def ws_device(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
             ],
             "program": controller.chosen,
             "reports_program": controller.reports_program,
+            "power": entry.options[CONF_POWER_ENTITY],
             "shown": entry.options.get(CONF_SHOWN_ENTITIES, []),
             "warnings": entry.options.get(CONF_WARNING_ENTITIES, []),
             "runs": len(controller.runs),
+            "runs_ignored": controller.runs_ignored,
             "run": _run_under_way(controller),
         },
     )
@@ -85,6 +87,7 @@ def _run_under_way(controller: Controller) -> dict[str, Any] | None:
         "end": end.isoformat() if end else None,
         "program": run.program,
         "program_name": controller.name_of(run.program),
+        "guessed": controller.guessed,
         "cost": None if cost is None else round(cost * controller.price_scale, 5),
         "energy": round(sum(run.curve) / 1000, 4),
         "curve": [round(energy, 2) for energy in run.curve],

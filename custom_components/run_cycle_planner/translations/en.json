@@ -154,7 +154,18 @@
   "entity": {
     "binary_sensor": {
       "running": {
-        "name": "Running"
+        "name": "Running",
+        "state_attributes": {
+          "program": {
+            "name": "Program"
+          },
+          "start": {
+            "name": "Started"
+          },
+          "end": {
+            "name": "Ends"
+          }
+        }
       }
     },
     "event": {

@@ -15,7 +15,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PlannerConfigEntry, asyn
 
 
 class ProgramSelect(PlannerEntity, SelectEntity):
-    """The programs that have a curve. Choosing one during a run gives it to the run too."""
+    """The programs that have a curve."""
 
     @property
     def options(self) -> list[str]:

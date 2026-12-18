@@ -1,5 +1,7 @@
 """Whether the device runs."""
 
+from typing import Any
+
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -22,3 +24,11 @@ class RunningSensor(PlannerEntity, BinarySensorEntity):
     def is_on(self) -> bool:
         """Return whether a run is under way."""
         return self._controller.run is not None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the run under way, for cards that show how far it has got."""
+        controller = self._controller
+        if not (run := controller.run):
+            return {}
+        return {"program": controller.name_of(run.program), "start": run.start, "end": controller.run_end}

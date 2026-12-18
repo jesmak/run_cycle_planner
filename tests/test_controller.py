@@ -60,20 +60,22 @@ async def test_naming_a_run_makes_a_program_to_plan(hass: HomeAssistant, device:
     assert float(device.state("sensor.cost_now")) == pytest.approx(0.2)
 
 
-async def test_a_run_gets_a_program_only_when_one_is_chosen_during_it(hass: HomeAssistant, device: Device, setup) -> None:
+async def test_the_program_to_plan_is_not_the_run_under_ways(hass: HomeAssistant, device: Device, setup) -> None:
     entry = await setup()
     await device.run()
     controller = entry.runtime_data
     controller.change_run(controller.runs[0].id, NAMED)
-    device.power(1000)
+    # Nothing like the program, so it isn't guessed.
+    device.power(300)
     await device.pass_time(10)
     assert controller.run.program is None
     assert device.state("sensor.run_end") == "unknown"
     await hass.services.async_call("select", "select_option", {"entity_id": "select.dishwasher_program", "option": "Normal"}, blocking=True)
-    assert device.state("sensor.run_end") != "unknown"
+    assert controller.run.program is None
+    assert device.state("sensor.run_end") == "unknown"
     device.power(0)
     await device.pass_time(6)
-    assert controller.runs[1].program == controller.runs[0].program
+    assert controller.runs[1].program is None
 
 
 async def test_an_ignored_run_is_out_of_the_curve_but_in_the_totals(hass: HomeAssistant, device: Device, setup) -> None:
@@ -107,21 +109,46 @@ async def test_a_finished_run_like_a_program_gets_it(hass: HomeAssistant, device
     assert [run.program for run in controller.runs] == [normal, normal, None]
 
 
-async def test_a_program_chosen_during_the_run_stays(hass: HomeAssistant, device: Device, setup) -> None:
+async def test_a_guess_tells_the_end_but_is_not_given_to_the_run(hass: HomeAssistant, device: Device, setup) -> None:
     entry = await setup()
     await device.run()
-    await device.run(40)
     controller = entry.runtime_data
     controller.change_run(controller.runs[0].id, NAMED)
-    controller.change_run(controller.runs[1].id, {"new_program": "Eco"})
-    eco = controller.runs[1].program
+    normal = controller.runs[0].program
     device.power(1000)
     await device.pass_time(10)
-    controller.choose(eco)
-    await device.pass_time(50)
+    assert (controller.guessed, controller.run.program) == (normal, None)
+    running = hass.states.get("binary_sensor.dishwasher_running").attributes
+    assert running["program"] is None
+    assert running["end"] == controller.run.start + timedelta(minutes=60)
+    # It no longer draws what the program does.
+    device.power(100)
+    await device.pass_time(10)
+    assert controller.guessed is None
     device.power(0)
     await device.pass_time(6)
-    assert controller.runs[2].program == eco
+    assert (controller.guessed, controller.runs[1].program) == (None, None)
+
+
+async def test_a_guess_needs_the_start_and_leaves_ignored_runs_out(hass: HomeAssistant, device: Device, setup) -> None:
+    entry = await setup()
+    await device.run()
+    await device.run(20)
+    controller = entry.runtime_data
+    controller.change_run(controller.runs[0].id, NAMED)
+    device.power(1000)
+    await device.pass_time(10)
+    # The unnamed run has begun the same.
+    assert controller.guessed is None
+    controller.change_run(controller.runs[1].id, {"ignored": True})
+    await device.pass_time(1)
+    assert controller.guessed == controller.runs[0].program
+    device.power("unavailable")
+    await device.pass_time(10)
+    device.power(1000)
+    await device.pass_time(10)
+    assert controller.run.partial
+    assert controller.guessed is None
 
 
 async def test_a_run_cut_by_missing_readings_is_not_recognized(hass: HomeAssistant, device: Device, setup) -> None:
@@ -143,7 +170,11 @@ async def test_a_device_that_tells_its_program_is_not_guessed(hass: HomeAssistan
     await device.run()
     controller = entry.runtime_data
     controller.change_run(controller.runs[0].id, NAMED)
-    await device.run()
+    device.power(1000)
+    await device.pass_time(60)
+    assert controller.guessed is None
+    device.power(0)
+    await device.pass_time(6)
     assert controller.runs[1].program is None
 
 
@@ -340,6 +371,12 @@ async def test_the_card_reads_and_changes(hass: HomeAssistant, device: Device, s
     assert len(data["programs"][0]["curve"]) == 60
     assert data["run"] is None
     assert data["entities"]["program"] == "select.dishwasher_program"
+    assert data["power"] == entry.options["power_entity"]
+    assert data["runs_ignored"] is False
+    for ignored in (True, False):
+        await _send("change_run", entry_id=entry.entry_id, run_id=runs[0]["id"], ignored=ignored)
+        ignoring = (await _send("device", entry_id=entry.entry_id))["result"]
+        assert (ignoring["runs_ignored"], ignoring["programs"] == []) == (ignored, ignored)
     answer = await _send("rename_program", entry_id=entry.entry_id, program_id=data["program"], name=" ")
     assert answer["error"]["code"] == "no_name"
     assert (await _send("remove_program", entry_id=entry.entry_id, program_id=data["program"]))["success"]
@@ -402,12 +439,16 @@ async def test_the_end_is_the_devices_own_when_it_tells_one(hass: HomeAssistant,
     device.power(1000)
     await device.pass_time(3)
     assert (entry.runtime_data.reported_end, device.state("sensor.run_end")) == (None, "unknown")
+    assert "start" in hass.states.get("binary_sensor.dishwasher_running").attributes
     device.set("sensor.ready", "2026-01-10T17:30:00+00:00")
     device.set("sensor.water", 1.045, unit_of_measurement="m³")
     await hass.async_block_till_done()
     assert device.state("sensor.run_end") == "2026-01-10T17:30:00+00:00"
+    running = hass.states.get("binary_sensor.dishwasher_running").attributes
+    assert (running["program"], running["start"], running["end"]) == (None, entry.runtime_data.run.start, entry.runtime_data.run_end)
     device.power(0)
     await device.pass_time(6)
+    assert "start" not in hass.states.get("binary_sensor.dishwasher_running").attributes
     assert hass.states.get("event.dishwasher_run").attributes["water"] == 45
 
 
@@ -425,17 +466,3 @@ async def test_a_meter_removed_during_a_run_leaves_it_without_water(hass: HomeAs
     device.power(0)
     await device.pass_time(6)
     assert [run.water for run in entry.runtime_data.runs] == [None]
-
-
-async def test_the_run_under_way_is_named(hass: HomeAssistant, device: Device, setup) -> None:
-    entry = await setup()
-    controller = entry.runtime_data
-    device.power(1000)
-    await device.pass_time(10)
-    controller.change_run(controller.run.start.isoformat(), NAMED)
-    assert controller.name_of(controller.run.program) == "Normal"
-    await device.pass_time(50)
-    device.power(0)
-    await device.pass_time(6)
-    assert controller.runs[0].program == controller.chosen
-    assert device.state("select.program") == "Normal"

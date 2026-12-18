@@ -33,7 +33,7 @@ from .const import (
     UNIT_HUNDREDTHS,
 )
 from .history import read_history
-from .planner import STEP, Plan, Problem, average_curve, cheapest_start, curve_cost, daily_ranges, recognize
+from .planner import STEP, Plan, Problem, average_curve, cheapest_start, curve_cost, daily_ranges, guess, recognize
 from .prices import floor_slot, read_prices
 from .readings import is_on, program_name, program_of, read_number, read_power, read_time, read_water
 from .runs import MINUTE, Detector, OpenRun, Run
@@ -43,6 +43,8 @@ _LOGGER = logging.getLogger(__name__)
 # A run under way is saved this often, for a crash or a power cut.
 _SAVE_WHILE_RUNNING = timedelta(minutes=5)
 _PAST_PRICES = timedelta(days=2)
+# A run under way is compared every minute with the latest runs without a program, at most this many.
+_UNNAMED_COMPARED = 20
 
 
 class Controller:
@@ -68,6 +70,8 @@ class Controller:
         self.programs: dict[str, str] = {}
         self._curves: dict[str, list[float]] = {}
         self.chosen: str | None = None
+        # The program that the run under way looks like so far. It isn't given to the run, which is recognized once it is over.
+        self.guessed: str | None = None
         self.totals: dict[str, float] = {"count": 0, "energy": 0.0, "cost": 0.0}
         self.prices: dict[datetime, float] = {}
         self.plan = Plan(problem=Problem.NO_PROGRAM)
@@ -203,7 +207,18 @@ class Controller:
         # Starts are planned on five-minute steps, and a change of prices or of the program replans at once.
         if now.minute % (STEP // MINUTE) == 0:
             self._replan()
+        self._guess(now)
         self._advanced(finished)
+
+    @callback
+    def _guess(self, now: datetime) -> None:
+        """Guess the program of the run under way from its whole minutes."""
+        run = self.run
+        if run is None or run.partial or run.program or self.reports_program:
+            self.guessed = None
+            return
+        unnamed = [past.curve for past in self.runs if past.curve and not past.program and not past.ignored]
+        self.guessed = guess(run.curve[: (now - run.start) // MINUTE], self._curves, unnamed[-_UNNAMED_COMPARED:])
 
     @callback
     def _time_is_due(self, now: datetime) -> None:
@@ -214,6 +229,7 @@ class Controller:
     def _advanced(self, finished: Run | None) -> None:
         """Tell what the detector came to, and wait for what it waits for."""
         if finished:
+            self.guessed = None
             self._finish(finished)
         if (run := self.run) and run is not self._announced:
             self._announced = run
@@ -307,6 +323,11 @@ class Controller:
         names = self.names
         return {program: names[program] for program in sorted(self._curves, key=lambda program: -order[program])}
 
+    @property
+    def runs_ignored(self) -> bool:
+        """Tell whether there are programs to plan only if one of their ignored runs is taken back."""
+        return not self._curves and any(run.ignored and run.program and run.curve for run in self.runs)
+
     @callback
     def _learn(self) -> None:
         """Work the programs out of the runs: which there are, and each one's curve."""
@@ -333,23 +354,16 @@ class Controller:
 
     @callback
     def choose(self, program: str) -> None:
-        """Choose the program to plan, which is also the run's that is under way, unless the device reports it."""
+        """Choose the program to plan. It says nothing of a run under way."""
         self.chosen = program
-        if self.run and not self.reports_program:
-            self.run.program = program
         self._replan()
         self._save()
         self._changed()
 
     @callback
     def change_run(self, run_id: str, changes: Mapping[str, Any]) -> None:
-        """Give a run a program, an old one by its ID or a new one by its name, or ignore it or take that back.
-
-        The run under way can be given a program too. It has the ID it will have once it is over.
-        """
-        run: Run | OpenRun | None = next((run for run in self.runs if run.id == run_id), None)
-        if run is None and self.run and self.run.start.isoformat() == run_id:
-            run = self.run
+        """Give a run a program, an old one by its ID or a new one by its name, or ignore it or take that back."""
+        run = next((run for run in self.runs if run.id == run_id), None)
         if run is None:
             raise ValueError("not_found")
         if "new_program" in changes:
@@ -358,8 +372,7 @@ class Controller:
             if changes["program"] is not None and changes["program"] not in self.programs:
                 raise ValueError("not_found")
             run.program = changes["program"]
-        if isinstance(run, Run):
-            run.ignored = changes.get("ignored", run.ignored)
+        run.ignored = changes.get("ignored", run.ignored)
         self._learn()
         self._save()
         self._changed()
@@ -460,11 +473,12 @@ class Controller:
 
     @property
     def run_end(self) -> datetime | None:
-        """Return when the run under way ends, if the device tells it or its program is known, and it isn't over that time."""
+        """Return when the run under way ends, if the device tells it or its program is known or guessed, and it isn't over that time."""
         if not (run := self.run):
             return None
         end = self.reported_end
-        if end is None and run.program and (curve := self._curves.get(run.program)):
+        program = run.program or self.guessed
+        if end is None and program and (curve := self._curves.get(program)):
             end = run.start + len(curve) * MINUTE
         return end if end and end > dt_util.utcnow() else None
 

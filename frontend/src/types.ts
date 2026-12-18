@@ -20,6 +20,8 @@ export interface RunUnderWay {
     end: string | null;
     program: string | null;
     program_name: string | null;
+    /** The program that the run looks like so far, when it has none. */
+    guessed: string | null;
     cost: number | null;
     energy: number;
     curve: number[];
@@ -38,10 +40,14 @@ export interface DeviceData extends DeviceName {
     programs: Program[];
     program: string | null;
     reports_program: boolean;
+    /** The power sensor, whose reading is shown during a run. */
+    power: string;
     /** The entities whose states are shown during a run, and the ones that warn when they are on. */
     shown: string[];
     warnings: string[];
     runs: number;
+    /** Whether there are programs, but all their runs are ignored. */
+    runs_ignored: boolean;
     run: RunUnderWay | null;
 }
 
@@ -107,7 +113,7 @@ export function selectorOf(config: RunCycleCardConfig, devices: number): Selecto
 export const GAP = 12;
 const EDGES = 2 * 16 + 2 * 1;
 const HEADER = 46;
-const PILLS = 26;
+export const PILLS = 26;
 export const ADVICE = 146;
 export const SLIDER = 38;
 const SEGMENTS = 28;

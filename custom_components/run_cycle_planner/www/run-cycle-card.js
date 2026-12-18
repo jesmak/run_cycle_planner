@@ -918,6 +918,9 @@ var en_default = {
     no_programs_detail: "Name a run to make its program",
     no_runs_detail: "The first run appears here once it is over",
     name_runs: "Name the runs",
+    runs_ignored: "Runs are ignored",
+    take_back: "Take a run back",
+    runs_ignored_detail: "Take a run back to use its program",
     move_tomorrow: "Move to tomorrow",
     move: "Move",
     stretch: "Stretch the time",
@@ -927,7 +930,6 @@ var en_default = {
     running: "Running",
     running_left: "Running for {passed}, {left} left",
     running_over: "Running for {passed}, usually {length}",
-    running_unnamed: "Running for {passed}, choose its program",
     running_first: "Running for {passed}, the program's first run",
     running_for: "Running for {passed}",
     so_far: "So far",
@@ -942,8 +944,8 @@ var en_default = {
     short: "doesn't fit",
     prices: "no prices",
     no_programs: "no programs",
+    runs_ignored: "runs ignored",
     running: "running",
-    choose_program: "choose a program",
     ready_at: "ready at {time}",
     ready_soon: "ready soon",
     start_now: "start now",
@@ -1044,6 +1046,9 @@ var fi_default = {
     no_programs_detail: "Nime\xE4 ajo, niin siit\xE4 tulee ohjelma",
     no_runs_detail: "Ensimm\xE4inen ajo n\xE4kyy t\xE4\xE4ll\xE4, kun se on p\xE4\xE4ttynyt",
     name_runs: "Nime\xE4 ajot",
+    runs_ignored: "Ohjelman ajot ohitettu",
+    take_back: "Ota ajo mukaan",
+    runs_ignored_detail: "Ota ajo mukaan, niin ohjelma tulee k\xE4ytt\xF6\xF6n",
     move_tomorrow: "Siirr\xE4 huomiseen",
     move: "Siirr\xE4",
     stretch: "Venyt\xE4 v\xE4li\xE4",
@@ -1053,7 +1058,6 @@ var fi_default = {
     running: "K\xE4ynniss\xE4",
     running_left: "K\xE4ynniss\xE4 {passed}, j\xE4ljell\xE4 {left}",
     running_over: "K\xE4ynniss\xE4 {passed}, tavallisesti {length}",
-    running_unnamed: "K\xE4ynniss\xE4 {passed}, valitse ohjelma",
     running_first: "K\xE4ynniss\xE4 {passed}, ohjelman ensimm\xE4inen ajo",
     running_for: "K\xE4ynniss\xE4 {passed}",
     so_far: "T\xE4h\xE4n asti",
@@ -1068,8 +1072,8 @@ var fi_default = {
     short: "ei mahdu v\xE4liin",
     prices: "hintoja ei ole",
     no_programs: "ei ohjelmia",
+    runs_ignored: "ajot ohitettu",
     running: "k\xE4ynniss\xE4",
-    choose_program: "valitse ohjelma",
     ready_at: "valmis klo {time}",
     ready_soon: "valmistuu pian",
     start_now: "k\xE4ynnist\xE4 nyt",
@@ -2329,16 +2333,13 @@ var cardStyles = [
             color: var(--run-warning);
         }
 
-        /* A row of pills keeps its place without any. */
+        /* A row of pills keeps its place without any, except during a run. */
         .look-pills {
             flex-wrap: nowrap;
             height: 26px;
         }
         .look-pill:disabled {
             cursor: default;
-        }
-        .look-pill:disabled:not(.on) {
-            opacity: 0.45;
         }
 
         /* The banner and the tiles */
@@ -2347,6 +2348,10 @@ var cardStyles = [
             display: flex;
             flex-direction: column;
             gap: ${GAP}px;
+        }
+        /* Without pills over it. */
+        .advice.tall {
+            height: ${PILLS + GAP + ADVICE}px;
         }
         .banner {
             flex: 1 1 0;
@@ -2373,6 +2378,13 @@ var cardStyles = [
         .banner-text {
             flex: 1 1 auto;
             min-width: 0;
+        }
+        .banner .power {
+            flex: none;
+            font-size: 16px;
+            line-height: 24px;
+            font-weight: 500;
+            white-space: nowrap;
         }
         .banner b {
             display: block;
@@ -3104,7 +3116,7 @@ var RunCycleCard = class extends i4 {
       if (FOLLOWED.some((key) => differs(device.entities[key]))) {
         this.gather(device.entry_id);
       }
-      drawn || (drawn = [...device.shown, ...device.warnings].some(differs));
+      drawn || (drawn = [...device.run ? [device.power] : [], ...device.shown, ...device.warnings].some(differs));
     }
     return drawn || changed.size > 1 || before.locale !== this.hass.locale || before.config !== this.hass.config;
   }
@@ -3226,9 +3238,10 @@ var RunCycleCard = class extends i4 {
     const start = picked === void 0 ? cheapest : heldStart(picked, length, plan.range);
     return { ...plan, program, known, cheapest, start, cost: cost(start), costNow: cost(now) };
   }
-  /** The run's program, if it has runs to know its length from. */
+  /** The run's program or the guess of it, which has a question mark, if it has runs to know its length from. */
   programOf(device, run) {
-    return device.programs.find(({ id }) => id === run.program);
+    const program = device.programs.find(({ id }) => id === (run.program ?? run.guessed));
+    return program && !run.program ? { ...program, name: `${program.name}?` } : program;
   }
   /** When the run ends: as the device says, or after its program's usual length. */
   endOf(device, run) {
@@ -3355,39 +3368,18 @@ var RunCycleCard = class extends i4 {
         </button>`;
   }
   pills(device) {
-    const { run } = device;
-    const on = run ? run.program : device.program;
-    const fixed = run !== null && device.reports_program;
     return b2`<div class="look-pills look-side-scroll">
             ${device.programs.map(
       (program) => b2`<button
                         type="button"
-                        class="look-pill ${program.id === on ? "on" : ""}"
-                        aria-pressed=${program.id === on ? "true" : "false"}
-                        ?disabled=${fixed}
+                        class="look-pill ${program.id === device.program ? "on" : ""}"
+                        aria-pressed=${program.id === device.program ? "true" : "false"}
                         @click=${() => this.chooseProgram(device, program)}
                     >
                         ${program.name}
                     </button>`
     )}
-            ${run && !fixed ? this.namePill(device, run) : A}
         </div>`;
-  }
-  /** Opens the run under way in the history to be named. A new program, which has no curve yet, has its name here. */
-  namePill(device, run) {
-    const named = run.program !== null && !this.programOf(device, run);
-    return b2`<button
-            type="button"
-            class="look-pill ${named ? "on" : ""}"
-            aria-haspopup="dialog"
-            @click=${() => {
-      this.openHistory();
-      this.tab = "runs";
-      this.edited = run.start;
-    }}
-        >
-            ${named ? run.program_name : this.text("history.name_run")}
-        </button>`;
   }
   banner(kind, icon, title, detail, aside = A) {
     return b2`<div class="banner ${kind}">
@@ -3413,12 +3405,14 @@ var RunCycleCard = class extends i4 {
       return b2`${this.banner(
         "",
         "mdi:tag-outline",
-        this.text("card.no_programs"),
-        this.text(device.runs ? "card.no_programs_detail" : "card.no_runs_detail")
+        this.text(device.runs_ignored ? "card.runs_ignored" : "card.no_programs"),
+        this.text(
+          device.runs_ignored ? "card.runs_ignored_detail" : device.runs ? "card.no_programs_detail" : "card.no_runs_detail"
+        )
       )}
                 <div class="tiles">
                     ${!device.runs ? this.emptyTiles() : A}
-                    ${device.runs ? this.button(this.text("card.runs_and_programs"), this.text("card.name_runs"), () => this.openHistory()) : A}
+                    ${device.runs ? this.button(this.text("card.runs_and_programs"), this.text(device.runs_ignored ? "card.take_back" : "card.name_runs"), () => this.openHistory()) : A}
                 </div>`;
     }
     if (start === void 0) {
@@ -3491,9 +3485,12 @@ var RunCycleCard = class extends i4 {
     const passed = this.duration(Math.max(now - start, 0));
     const over = end !== void 0 && end - now < MINUTE;
     const title = over ? this.text("card.ready_soon") : end === void 0 ? this.text("card.running") : this.text("card.ready_about", { time: this.clock(end) });
-    const detail = over ? length ? this.text("card.running_over", { passed, length: this.duration(length) }) : this.text("card.running_for", { passed }) : end === void 0 ? this.text(run.program ? "card.running_first" : "card.running_unnamed", { passed }) : this.text("card.running_left", { passed, left: this.duration(end - now) });
-    const told = device.shown.map((id) => this.hass.states[id]).filter((entity) => entity && !["unknown", "unavailable"].includes(entity.state)).map((entity) => this.hass.formatEntityState?.(entity) ?? entity.state);
-    const shown = [...told, ...run.water === null ? [] : [this.litres(run.water)]].join(", ");
+    const detail = over ? length ? this.text("card.running_over", { passed, length: this.duration(length) }) : this.text("card.running_for", { passed }) : end === void 0 ? this.text(run.program ? "card.running_first" : "card.running_for", { passed }) : this.text("card.running_left", { passed, left: this.duration(end - now) });
+    const told = device.shown.map((id) => this.stateOf(id)).filter((state) => state !== void 0);
+    const power = this.powerOf(device);
+    const shown = [...this.narrow && power ? [power] : [], ...told, ...run.water === null ? [] : [this.litres(run.water)]].join(
+      ", "
+    );
     const minutes = Math.max(Math.floor((now - start) / MINUTE), 0);
     const usual = program?.curve.slice(minutes) ?? [];
     const ahead = run.end ? fitted(usual, Math.max(Math.round((end - start) / MINUTE) - minutes, 0)) : usual;
@@ -3504,9 +3501,16 @@ var RunCycleCard = class extends i4 {
     const whole = cost === void 0 || rest === void 0 ? void 0 : cost + rest;
     const last = Math.max(end ?? now + HOUR, now + SLOT);
     const share = over ? 1 : end === void 0 ? 0 : clamp((now - start) / (end - start), 0, 1);
-    return b2`${this.pills(device)}
-            <div class="advice">
-                ${this.banner("busy", "mdi:progress-clock", title, shown ? b2`<span>${detail}</span><span title=${shown}>${shown}</span>` : detail)}
+    const name = run.program_name ?? program?.name;
+    return b2`${name ? b2`<div class="look-pills"><button type="button" class="look-pill on" disabled title=${name}>${name}</button></div>` : A}
+            <div class="advice ${name ? "" : "tall"}">
+                ${this.banner(
+      "busy",
+      "mdi:progress-clock",
+      title,
+      shown ? b2`<span>${detail}</span><span title=${shown}>${shown}</span>` : detail,
+      power && !this.narrow ? b2`<span class="power">${power}</span>` : A
+    )}
                 <div class="tiles">
                     ${this.tile(this.text("card.so_far"), cost === void 0 ? void 0 : this.amount(cost, device), device.unit)}
                     ${this.tile(this.text("card.whole_run"), whole === void 0 ? void 0 : this.amount(whole, device), device.unit)}
@@ -3692,13 +3696,19 @@ var RunCycleCard = class extends i4 {
     if (device.run) {
       const program2 = this.programOf(device, device.run);
       const end = this.endOf(device, device.run);
-      const small = !end ? device.run.program ? "" : this.text("row.choose_program") : end - now < MINUTE ? this.text("row.ready_soon") : this.text("row.ready_at", { time: this.clock(end) });
+      const small = !end ? "" : end - now < MINUTE ? this.text("row.ready_soon") : this.text("row.ready_at", { time: this.clock(end) });
       const sub = program2 ? said(program2) : device.run.program_name ?? "";
       return { sub, curve: program2?.curve ?? device.run.curve, main: this.text("row.running"), warns: false, small };
     }
     const { program, start, cost, costNow, problem: why } = this.outlook(device);
     if (!program) {
-      return { sub: this.text("row.no_programs"), curve: [], main: "", warns: false, small: "" };
+      return {
+        sub: this.text(device.runs_ignored ? "row.runs_ignored" : "row.no_programs"),
+        curve: [],
+        main: "",
+        warns: false,
+        small: ""
+      };
     }
     const common = { sub: said(program), curve: program.curve };
     if (start === void 0) {
@@ -3752,7 +3762,7 @@ var RunCycleCard = class extends i4 {
     }
     const { program, start, cost, problem: why } = this.outlook(device);
     if (!program) {
-      return device.runs ? warning(this.text("row.name_runs")) : { parts: [{ long: this.text("row.no_programs") }], state: "" };
+      return device.runs ? warning(this.text(device.runs_ignored ? "row.runs_ignored" : "row.name_runs")) : { parts: [{ long: this.text("row.no_programs") }], state: "" };
     }
     if (start === void 0) {
       return device.priced ? warning(this.text(`row.${why ?? "prices"}`)) : { parts: [{ long: this.text("row.prices") }], state: "" };
@@ -3774,8 +3784,7 @@ var RunCycleCard = class extends i4 {
     this.closeDialog();
   }
   chooseProgram(device, program) {
-    const run = device.run && !device.reports_program ? { ...device.run, program: program.id, program_name: program.name } : device.run;
-    this.devices = new Map(this.devices).set(device.entry_id, { ...device, program: program.id, run });
+    this.devices = new Map(this.devices).set(device.entry_id, { ...device, program: program.id });
     this.starts = without(this.starts, device.entry_id);
     const select = device.entities.program;
     if (select) {
@@ -3845,10 +3854,7 @@ var RunCycleCard = class extends i4 {
                     ${this.text(`history.${each}`)}
                 </button>`
     );
-    const items = history && (tab === "runs" ? [
-      ...device?.run && !device.reports_program ? [this.pastRun(this.asRun(device.run), history, device, true)] : [],
-      ...history.runs.map((run) => this.pastRun(run, history, device))
-    ] : this.programRows(history, device));
+    const items = history && (tab === "runs" ? history.runs.map((run) => this.pastRun(run, history, device)) : this.programRows(history, device));
     return this.dialogOf(
       "history",
       this.text("card.runs_and_programs"),
@@ -3870,11 +3876,7 @@ var RunCycleCard = class extends i4 {
   error() {
     return this.wrong ? b2`<div class="wrong" role="alert">${this.text(`history.${this.wrong}`)}</div>` : A;
   }
-  /** The run under way as a finished one, with the ID it will have then. */
-  asRun(run) {
-    return { ...run, id: run.start, end: new Date(this.now).toISOString(), ignored: false };
-  }
-  pastRun(run, history, device, underWay = false) {
+  pastRun(run, history, device) {
     const open = this.edited === run.id;
     const start = Date.parse(run.start);
     const program = history.programs.find(({ id }) => id === run.program);
@@ -3882,11 +3884,7 @@ var RunCycleCard = class extends i4 {
       date: this.format(start, { weekday: "short", day: "numeric", month: "numeric" }),
       time: this.clock(start)
     });
-    const about = [
-      when,
-      this.duration(Date.parse(run.end) - start),
-      ...underWay ? [this.text("row.running")] : run.ignored ? [this.text("history.ignored")] : []
-    ].join(", ");
+    const about = [when, this.duration(Date.parse(run.end) - start), ...run.ignored ? [this.text("history.ignored")] : []].join(", ");
     const cost = run.cost === null || !device ? "" : `${this.amount(run.cost * device.factor, device)} ${device.unit}`;
     const energy = `${this.number(run.energy, 2)} kWh`;
     const change = (changes) => this.change("change_run", { run_id: run.id, ...changes });
@@ -3916,14 +3914,14 @@ var RunCycleCard = class extends i4 {
     )}
                                     </div>` : A}
                           ${this.nameForm("", this.text("history.new_program"), (name) => change({ new_program: name }))} ${this.error()}
-                          ${underWay ? A : b2`<div class="actions">
-                                        ${this.action(
+                          <div class="actions">
+                              ${this.action(
       run.ignored ? "mdi:undo" : "mdi:cancel",
       this.text(run.ignored ? "history.take_back" : "history.ignore"),
       () => change({ ignored: !run.ignored }),
       { hint: this.text("history.ignore_hint") }
     )}
-                                    </div>`}
+                          </div>
                       </div>` : A}
         </div>`;
   }
@@ -4042,6 +4040,17 @@ var RunCycleCard = class extends i4 {
       this.numbers.set(key, format);
     }
     return format.format(value);
+  }
+  /** An entity's state as Home Assistant shows it, when it has one. */
+  stateOf(id) {
+    const entity = this.hass.states[id];
+    return !entity || ["unknown", "unavailable"].includes(entity.state) ? void 0 : this.hass.formatEntityState?.(entity) ?? entity.state;
+  }
+  /** The power as it is now, without a watt's decimals. */
+  powerOf(device) {
+    const shown = this.stateOf(device.power);
+    const { state, attributes } = this.hass.states[device.power] ?? { state: "", attributes: {} };
+    return shown !== void 0 && attributes.unit_of_measurement === "W" ? `${this.number(Number(state), 0)} W` : shown;
   }
   litres(value) {
     return `${this.number(value, 0)} ${this.text("unit.litre")}`;

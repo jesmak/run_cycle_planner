@@ -21,9 +21,11 @@ const device = (entry_id: string, changes: Partial<DeviceData> = {}): DeviceData
     programs: [{ id: "normal", name: "Normal", curve: Array<number>(60).fill(1000 / 60) }],
     program: "normal",
     reports_program: false,
+    power: `sensor.${entry_id}_power`,
     shown: [],
     warnings: [],
     runs: 1,
+    runs_ignored: false,
     run: null,
     ...changes,
 });
@@ -75,6 +77,7 @@ it("adds the rest of the program to what a run has cost so far", async () => {
         start: iso(NOW - 30 * MINUTE),
         program: "normal",
         program_name: "Normal",
+        guessed: null,
         cost: 0.08,
         energy: 0.5,
         curve: [],
@@ -213,6 +216,7 @@ it("says in a line what it waits for", async () => {
         start: iso(NOW - 30 * MINUTE),
         program: "normal",
         program_name: "Normal",
+        guessed: null,
         cost: 0.08,
         energy: 0.5,
         curve: [],
@@ -240,7 +244,16 @@ it("names the options it can't read", () => {
 });
 
 it("believes the device about the end of a program's first run, and tells what it is doing", async () => {
-    const run = { start: iso(NOW - 30 * MINUTE), program: "eco", program_name: "Eco", cost: 0.08, energy: 0.5, curve: [], water: 19.8 };
+    const run = {
+        start: iso(NOW - 30 * MINUTE),
+        program: "eco",
+        program_name: "Eco",
+        guessed: null,
+        cost: 0.08,
+        energy: 0.5,
+        curve: [],
+        water: 19.8,
+    };
     const washer = device("washer", { shown: ["sensor.phase", "sensor.gone"], run: { ...run, end: iso(NOW + 45 * MINUTE) } });
     const { element, text } = await card([washer]);
     const phase = (state: string) =>
@@ -257,11 +270,46 @@ it("believes the device about the end of a program's first run, and tells what i
     expect(text(".banner small > span")[1]).toBe("rinse, 20 L");
 });
 
+it("doesn't deny a program whose runs are all ignored", async () => {
+    const dryer = device("dryer", { programs: [], program: null, runs_ignored: true });
+    const { text } = await card([dryer, { ...dryer, entry_id: "other" }]);
+    expect(text(".banner b")).toEqual(["Runs are ignored"]);
+    expect(text(".tile b")).toEqual(["Take a run back"]);
+    expect(text(".row small")[0]).toBe("runs ignored");
+});
+
+it("shows the power only during a run, as it changes", async () => {
+    const run = {
+        start: iso(NOW - MINUTE),
+        end: null,
+        program: null,
+        program_name: null,
+        guessed: null,
+        cost: 0,
+        energy: 0,
+        curve: [],
+        water: null,
+    };
+    for (const [under, shown] of [
+        [run, ["1,920 W", "80 W", ""]],
+        [null, ["", "", ""]],
+    ] as const) {
+        const { element, text } = await card([device("washer", { run: under })]);
+        for (const [index, state] of ["1920.4", "80.0", "unavailable"].entries()) {
+            const reading = { entity_id: "sensor.washer_power", state, attributes: { unit_of_measurement: "W" } };
+            element.hass = { ...element.hass!, states: { "sensor.washer_power": reading } };
+            await element.updateComplete;
+            expect(text(".banner .power").join()).toBe(shown[index]);
+        }
+    }
+});
+
 it("fits the rest of the program to the time the device says is left", async () => {
     const run = {
         start: iso(NOW - 30 * MINUTE),
         program: "normal",
         program_name: "Normal",
+        guessed: null,
         cost: 0.08,
         energy: 0.5,
         curve: [8],
@@ -289,24 +337,61 @@ it("warns only of what is on", async () => {
     expect(opened).toHaveBeenCalledWith({ entityId: "binary_sensor.detergent" });
 });
 
-it("names the run under way, also the first of a device without programs", async () => {
-    const start = iso(NOW - 30 * MINUTE);
-    const run = { start, end: null, program: null, program_name: null, cost: 0.08, energy: 0.5, curve: [8], water: null };
-    const dryer = device("dryer", { programs: [], program: null, runs: 0, run });
-    const { element, text } = await card([dryer]);
-    const root = element.shadowRoot!;
-    expect(text(".look-pill")).toEqual(["Name the program"]);
-    const sent: Record<string, unknown>[] = [];
-    const hass = answering(element, [dryer], { runs: [], programs: [] });
-    element.hass = { ...hass, callWS: (message: Record<string, unknown>) => (sent.push(message), hass.callWS!(message)) } as HomeAssistant;
-    root.querySelector<HTMLElement>(".look-pill")!.click();
-    await settle(element);
-    expect(text(".look-dialog .row small")[0]).toMatch(/30 min, running$/);
-    expect(root.querySelector(".actions")).toBeNull();
-    root.querySelector<HTMLInputElement>(".edit input")!.value = "Cotton";
-    root.querySelector<HTMLElement>(".edit .save")!.click();
-    await settle(element);
-    expect(sent).toContainEqual({ type: "run_cycle_planner/change_run", entry_id: "dryer", run_id: start, new_program: "Cotton" });
-    const { text: after } = await card([{ ...dryer, run: { ...run, program: "x", program_name: "Cotton" } }]);
-    expect(after(".look-pill.on")).toEqual(["Cotton"]);
+it("leaves the program of a run under way to the device", async () => {
+    const run = {
+        start: iso(NOW - MINUTE),
+        end: null,
+        program: null,
+        program_name: null,
+        guessed: null,
+        cost: 0,
+        energy: 0,
+        curve: [],
+        water: null,
+    };
+    const { text } = await card([device("dryer", { run })]);
+    expect(text(".look-pill")).toEqual([]);
+    expect(text(".advice.tall")).toHaveLength(1);
+    expect(text(".banner small")).toEqual(["Running for 1 min"]);
+    const told = await card([device("washer", { reports_program: true, run: { ...run, program: "eco", program_name: "Eco" } })]);
+    expect(told.text(".look-pill:disabled")).toEqual(["Eco"]);
+    expect(told.text(".advice.tall")).toEqual([]);
+});
+
+it("has the power under the title on a narrow card, where it would cut the time off", async () => {
+    const run = {
+        start: iso(NOW - MINUTE),
+        end: null,
+        program: null,
+        program_name: null,
+        guessed: null,
+        cost: 0,
+        energy: 0,
+        curve: [],
+        water: null,
+    };
+    const { element, text } = await card([device("washer", { run })]);
+    const reading = { entity_id: "sensor.washer_power", state: "80", attributes: { unit_of_measurement: "W" } };
+    element.hass = { ...element.hass!, states: { "sensor.washer_power": reading } };
+    (element as unknown as { narrow: boolean }).narrow = true;
+    await element.updateComplete;
+    expect(text(".banner .power")).toEqual([]);
+    expect(text(".banner small > span")).toEqual(["Running for 1 min", "80 W"]);
+});
+
+it("marks a guessed program, and tells by it when the run is ready", async () => {
+    const run = {
+        start: iso(NOW - 30 * MINUTE),
+        end: null,
+        program: null,
+        program_name: null,
+        cost: 0.08,
+        energy: 0.5,
+        curve: [],
+        water: null,
+    };
+    const { text } = await card([device("dryer", { run: { ...run, guessed: "normal" } })]);
+    expect(text(".look-pill:disabled")).toEqual(["Normal?"]);
+    expect(text(".banner b")).toEqual(["Ready at about 10:30"]);
+    expect(text(".tile b").slice(0, 2)).toEqual(["8.0 c", "18 c"]);
 });

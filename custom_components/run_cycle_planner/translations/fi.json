@@ -154,7 +154,18 @@
   "entity": {
     "binary_sensor": {
       "running": {
-        "name": "Käynnissä"
+        "name": "Käynnissä",
+        "state_attributes": {
+          "program": {
+            "name": "Ohjelma"
+          },
+          "start": {
+            "name": "Käynnistyi"
+          },
+          "end": {
+            "name": "Päättyy"
+          }
+        }
       }
     },
     "event": {

@@ -12,6 +12,7 @@ from custom_components.run_cycle_planner.planner import (
     cheapest_start,
     curve_cost,
     daily_ranges,
+    guess,
     recognize,
     stretched,
 )
@@ -49,6 +50,22 @@ def test_a_run_is_recognized_by_its_length_energy_and_curve(curve: list[float], 
     hot = [30.0] * 20 + [1.0] * 40
     assert recognize(curve, {"hot": hot, "cold": [2.0] * 60}) == program
     assert recognize(curve, {"hot": hot, "same": hot}) is None
+
+
+def test_a_run_under_way_is_guessed_once_nothing_else_is_like_it() -> None:
+    long, short, cold = [20.0] * 40 + [5.0] * 60, [20.0] * 40, [2.0] * 60
+    run = [20.5] * 40 + [5.0] * 70
+    assert guess([], {"long": long}, []) is None
+    assert guess(run[:3], {"long": long, "cold": cold}, []) == "long"
+    assert guess(run[:3], {"cold": cold}, []) is None
+    # Two that begin alike are told apart only after the shorter one, whether it has a name or not.
+    for programs, unnamed in (({"long": long, "short": short}, []), ({"long": long}, [short])):
+        assert guess(run[:30], programs, unnamed) is None
+        assert guess(run[:70], programs, unnamed) == "long"
+    # An unnamed run of the same program doesn't count against it.
+    assert guess(run[:30], {"long": long}, [long]) == "long"
+    assert guess(run[:100], {"long": long}, []) == "long"
+    assert guess([*run, 5.0], {"long": long}, []) is None
 
 
 def test_a_cost_needs_every_price() -> None:

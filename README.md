@@ -99,12 +99,16 @@ The coming prices are read from a sensor's attributes in either of two forms, by
 ## Programs
 
 A run of a device that doesn't tell its program is unnamed until you name it on the card, under Runs and programs.
-Naming it gives it a program you have, or makes a new one. A run under way can be named too, from the pill after the
-programs.
+Naming it gives it a program you have, or makes a new one. A run can be named once it is over.
 
 From then on, a finished run that is like one of your programs gets its name by itself. The length may differ from the
 program's average by 10 %, the energy by 15 %, and the load curves have to be alike too. A run that is like none of your
 programs, or like several, is left for you to name.
+
+While a run is under way, its program is guessed from how it has begun. The guess is shown with a question mark, and the
+end time and the cost of the whole run come from it. It is made as soon as the run is like one of your programs and
+clearly less like the others and your earlier unnamed runs, so programs that begin alike are told apart only once they
+differ. The guess isn't saved. The run gets its program when it is over, as above.
 
 A run that isn't like the others, such as one that was interrupted, can be ignored. It stays in the list, greyed, but is
 left out of its program's average. A run cut by a break in the power readings, or by Home Assistant being off for long, is ignored by
@@ -120,20 +124,23 @@ kept, but only the latest 200 are listed and have their curves.
 
 ## Entities
 
-| Entity              | What it is                                                                                     |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| Running             | On from a run's start to its end                                                               |
-| Run                 | An event entity for a run's start and end, [below](#events)                                    |
-| Runs                | How many runs there have been                                                                  |
-| Total energy        | The energy of all runs                                                                         |
-| Total cost          | The cost of all runs                                                                           |
-| Program             | The program that is planned. An automation can change it by its name                           |
-| Cheapest start      | When to start the program within the usual time. Without one, the `problem` attribute says why |
-| Cheapest cost       | What the program costs when started then                                                       |
-| Cost if started now | What it costs when started at once                                                             |
-| Run ends            | While the device runs, when it says it is ready, or when its program is usually over           |
+| Entity              | What it is                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------- |
+| Running             | On from a run's start to its end                                                                        |
+| Run                 | An event entity for a run's start and end, [below](#events)                                             |
+| Runs                | How many runs there have been                                                                           |
+| Total energy        | The energy of all runs                                                                                  |
+| Total cost          | The cost of all runs                                                                                    |
+| Program             | The program that is planned. An automation can change it by its name                                    |
+| Cheapest start      | When to start the program within the usual time. Without one, the `problem` attribute says why          |
+| Cheapest cost       | What the program costs when started then                                                                |
+| Cost if started now | What it costs when started at once                                                                      |
+| Run ends            | While the device runs, when it says it is ready, or when its program, known or guessed, is usually over |
 
 The costs need a price sensor. The entities from Program on are only for a device with Find the cheapest start on.
+
+While the device runs, Running has the attributes `program`, `start` and `end`, for cards and templates. The program and
+the end are empty when they aren't known. A guessed program isn't in `program`, but the end comes from it.
 
 The cheapest start's `problem` is `no_program`, `no_prices` when the prices of the usual time aren't known yet, or
 `too_short` when the program doesn't fit in it.
@@ -182,9 +189,9 @@ ends can be dragged, and so can the part between them. When the program doesn't 
 yet, the card says so and offers times that work. A time or a start set by hand stays on that screen, and doesn't change the
 sensors.
 
-While the device runs, the card shows when it is ready, what the run has cost so far and what all of it will cost. With the
-entities set in the device's settings it also shows what the device is doing and the water used so far. The icon of a
-warning that is on is in the title, and pressing it opens the entity.
+While the device runs, the card shows when it is ready, the power it is using, what the run has cost so far and what all
+of it will cost. With the entities set in the device's settings it also shows what the device is doing and the water
+used so far. The icon of a warning that is on is in the title, and pressing it opens the entity.
 
 The clock button opens the runs and the programs, where runs are named and ignored, and programs renamed and removed.
 

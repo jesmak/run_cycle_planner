@@ -245,7 +245,7 @@ export class RunCycleCard extends LitElement {
             if (FOLLOWED.some((key) => differs(device.entities[key]))) {
                 this.gather(device.entry_id);
             }
-            drawn ||= [...device.shown, ...device.warnings].some(differs);
+            drawn ||= [...(device.run ? [device.power] : []), ...device.shown, ...device.warnings].some(differs);
         }
         return drawn || changed.size > 1 || before.locale !== this.hass.locale || before.config !== this.hass.config;
     }
@@ -383,9 +383,10 @@ export class RunCycleCard extends LitElement {
         return { ...plan, program, known, cheapest, start, cost: cost(start), costNow: cost(now) };
     }
 
-    /** The run's program, if it has runs to know its length from. */
+    /** The run's program or the guess of it, which has a question mark, if it has runs to know its length from. */
     private programOf(device: Device, run: RunUnderWay): Program | undefined {
-        return device.programs.find(({ id }) => id === run.program);
+        const program = device.programs.find(({ id }) => id === (run.program ?? run.guessed));
+        return program && !run.program ? { ...program, name: `${program.name}?` } : program;
     }
 
     /** When the run ends: as the device says, or after its program's usual length. */
@@ -556,42 +557,19 @@ export class RunCycleCard extends LitElement {
     }
 
     private pills(device: Device): TemplateResult {
-        const { run } = device;
-        const on = run ? run.program : device.program;
-        // A device that tells its program has told its run's too.
-        const fixed = run !== null && device.reports_program;
         return html`<div class="look-pills look-side-scroll">
             ${device.programs.map(
                 (program) =>
                     html`<button
                         type="button"
-                        class="look-pill ${program.id === on ? "on" : ""}"
-                        aria-pressed=${program.id === on ? "true" : "false"}
-                        ?disabled=${fixed}
+                        class="look-pill ${program.id === device.program ? "on" : ""}"
+                        aria-pressed=${program.id === device.program ? "true" : "false"}
                         @click=${() => this.chooseProgram(device, program)}
                     >
                         ${program.name}
                     </button>`,
             )}
-            ${run && !fixed ? this.namePill(device, run) : nothing}
         </div>`;
-    }
-
-    /** Opens the run under way in the history to be named. A new program, which has no curve yet, has its name here. */
-    private namePill(device: Device, run: RunUnderWay): TemplateResult {
-        const named = run.program !== null && !this.programOf(device, run);
-        return html`<button
-            type="button"
-            class="look-pill ${named ? "on" : ""}"
-            aria-haspopup="dialog"
-            @click=${() => {
-                this.openHistory();
-                this.tab = "runs";
-                this.edited = run.start;
-            }}
-        >
-            ${named ? run.program_name : this.text("history.name_run")}
-        </button>`;
     }
 
     private banner(kind: string, icon: string, title: string, detail: unknown, aside: unknown = nothing): TemplateResult {
@@ -621,12 +599,14 @@ export class RunCycleCard extends LitElement {
             return html`${this.banner(
                     "",
                     "mdi:tag-outline",
-                    this.text("card.no_programs"),
-                    this.text(device.runs ? "card.no_programs_detail" : "card.no_runs_detail"),
+                    this.text(device.runs_ignored ? "card.runs_ignored" : "card.no_programs"),
+                    this.text(
+                        device.runs_ignored ? "card.runs_ignored_detail" : device.runs ? "card.no_programs_detail" : "card.no_runs_detail",
+                    ),
                 )}
                 <div class="tiles">
                     ${!device.runs ? this.emptyTiles() : nothing}
-                    ${device.runs ? this.button(this.text("card.runs_and_programs"), this.text("card.name_runs"), () => this.openHistory()) : nothing}
+                    ${device.runs ? this.button(this.text("card.runs_and_programs"), this.text(device.runs_ignored ? "card.take_back" : "card.name_runs"), () => this.openHistory()) : nothing}
                 </div>`;
         }
         if (start === undefined) {
@@ -723,13 +703,14 @@ export class RunCycleCard extends LitElement {
                 ? this.text("card.running_over", { passed, length: this.duration(length) })
                 : this.text("card.running_for", { passed })
             : end === undefined
-              ? this.text(run.program ? "card.running_first" : "card.running_unnamed", { passed })
+              ? this.text(run.program ? "card.running_first" : "card.running_for", { passed })
               : this.text("card.running_left", { passed, left: this.duration(end - now) });
-        const told = device.shown
-            .map((id) => this.hass!.states[id])
-            .filter((entity) => entity && !["unknown", "unavailable"].includes(entity.state))
-            .map((entity) => this.hass!.formatEntityState?.(entity!) ?? entity!.state);
-        const shown = [...told, ...(run.water === null ? [] : [this.litres(run.water)])].join(", ");
+        const told = device.shown.map((id) => this.stateOf(id)).filter((state) => state !== undefined);
+        const power = this.powerOf(device);
+        // Beside the title it would cut the time off on a narrow card.
+        const shown = [...(this.narrow && power ? [power] : []), ...told, ...(run.water === null ? [] : [this.litres(run.water)])].join(
+            ", ",
+        );
         // What has been used is known, and the rest is as the program usually is, in the time that the device says is left.
         const minutes = Math.max(Math.floor((now - start) / MINUTE), 0);
         const usual = program?.curve.slice(minutes) ?? [];
@@ -742,9 +723,16 @@ export class RunCycleCard extends LitElement {
         const whole = cost === undefined || rest === undefined ? undefined : cost + rest;
         const last = Math.max(end ?? now + HOUR, now + SLOT);
         const share = over ? 1 : end === undefined ? 0 : clamp((now - start) / (end - start), 0, 1);
-        return html`${this.pills(device)}
-            <div class="advice">
-                ${this.banner("busy", "mdi:progress-clock", title, shown ? html`<span>${detail}</span><span title=${shown}>${shown}</span>` : detail)}
+        const name = run.program_name ?? program?.name;
+        return html`${name ? html`<div class="look-pills"><button type="button" class="look-pill on" disabled title=${name}>${name}</button></div>` : nothing}
+            <div class="advice ${name ? "" : "tall"}">
+                ${this.banner(
+                    "busy",
+                    "mdi:progress-clock",
+                    title,
+                    shown ? html`<span>${detail}</span><span title=${shown}>${shown}</span>` : detail,
+                    power && !this.narrow ? html`<span class="power">${power}</span>` : nothing,
+                )}
                 <div class="tiles">
                     ${this.tile(this.text("card.so_far"), cost === undefined ? undefined : this.amount(cost, device), device.unit)}
                     ${this.tile(this.text("card.whole_run"), whole === undefined ? undefined : this.amount(whole, device), device.unit)}
@@ -996,9 +984,7 @@ export class RunCycleCard extends LitElement {
             const program = this.programOf(device, device.run);
             const end = this.endOf(device, device.run);
             const small = !end
-                ? device.run.program
-                    ? ""
-                    : this.text("row.choose_program")
+                ? ""
                 : end - now < MINUTE
                   ? this.text("row.ready_soon")
                   : this.text("row.ready_at", { time: this.clock(end) });
@@ -1007,7 +993,13 @@ export class RunCycleCard extends LitElement {
         }
         const { program, start, cost, costNow, problem: why } = this.outlook(device);
         if (!program) {
-            return { sub: this.text("row.no_programs"), curve: [], main: "", warns: false, small: "" };
+            return {
+                sub: this.text(device.runs_ignored ? "row.runs_ignored" : "row.no_programs"),
+                curve: [],
+                main: "",
+                warns: false,
+                small: "",
+            };
         }
         const common = { sub: said(program), curve: program.curve };
         if (start === undefined) {
@@ -1070,7 +1062,9 @@ export class RunCycleCard extends LitElement {
         }
         const { program, start, cost, problem: why } = this.outlook(device);
         if (!program) {
-            return device.runs ? warning(this.text("row.name_runs")) : { parts: [{ long: this.text("row.no_programs") }], state: "" };
+            return device.runs
+                ? warning(this.text(device.runs_ignored ? "row.runs_ignored" : "row.name_runs"))
+                : { parts: [{ long: this.text("row.no_programs") }], state: "" };
         }
         if (start === undefined) {
             return device.priced ? warning(this.text(`row.${why ?? "prices"}`)) : { parts: [{ long: this.text("row.prices") }], state: "" };
@@ -1124,8 +1118,7 @@ export class RunCycleCard extends LitElement {
 
     private chooseProgram(device: Device, program: Program): void {
         // Shown at once, and read again when the entity changes.
-        const run = device.run && !device.reports_program ? { ...device.run, program: program.id, program_name: program.name } : device.run;
-        this.devices = new Map(this.devices).set(device.entry_id, { ...device, program: program.id, run });
+        this.devices = new Map(this.devices).set(device.entry_id, { ...device, program: program.id });
         this.starts = without(this.starts, device.entry_id);
         const select = device.entities.program;
         if (select) {
@@ -1250,13 +1243,7 @@ export class RunCycleCard extends LitElement {
                 </button>`,
         );
         const items =
-            history &&
-            (tab === "runs"
-                ? [
-                      ...(device?.run && !device.reports_program ? [this.pastRun(this.asRun(device.run), history, device, true)] : []),
-                      ...history.runs.map((run) => this.pastRun(run, history, device)),
-                  ]
-                : this.programRows(history, device));
+            history && (tab === "runs" ? history.runs.map((run) => this.pastRun(run, history, device)) : this.programRows(history, device));
         return this.dialogOf(
             "history",
             this.text("card.runs_and_programs"),
@@ -1285,12 +1272,7 @@ export class RunCycleCard extends LitElement {
         return this.wrong ? html`<div class="wrong" role="alert">${this.text(`history.${this.wrong}`)}</div>` : nothing;
     }
 
-    /** The run under way as a finished one, with the ID it will have then. */
-    private asRun(run: RunUnderWay): Run {
-        return { ...run, id: run.start, end: new Date(this.now).toISOString(), ignored: false };
-    }
-
-    private pastRun(run: Run, history: History, device?: Device, underWay = false): TemplateResult {
+    private pastRun(run: Run, history: History, device?: Device): TemplateResult {
         const open = this.edited === run.id;
         const start = Date.parse(run.start);
         const program = history.programs.find(({ id }) => id === run.program);
@@ -1298,11 +1280,7 @@ export class RunCycleCard extends LitElement {
             date: this.format(start, { weekday: "short", day: "numeric", month: "numeric" }),
             time: this.clock(start),
         });
-        const about = [
-            when,
-            this.duration(Date.parse(run.end) - start),
-            ...(underWay ? [this.text("row.running")] : run.ignored ? [this.text("history.ignored")] : []),
-        ].join(", ");
+        const about = [when, this.duration(Date.parse(run.end) - start), ...(run.ignored ? [this.text("history.ignored")] : [])].join(", ");
         const cost = run.cost === null || !device ? "" : `${this.amount(run.cost * device.factor, device)} ${device.unit}`;
         const energy = `${this.number(run.energy, 2)} kWh`;
         const change = (changes: Record<string, unknown>) => this.change("change_run", { run_id: run.id, ...changes });
@@ -1339,18 +1317,14 @@ export class RunCycleCard extends LitElement {
                                   : nothing
                           }
                           ${this.nameForm("", this.text("history.new_program"), (name) => change({ new_program: name }))} ${this.error()}
-                          ${
-                              underWay
-                                  ? nothing
-                                  : html`<div class="actions">
-                                        ${this.action(
-                                            run.ignored ? "mdi:undo" : "mdi:cancel",
-                                            this.text(run.ignored ? "history.take_back" : "history.ignore"),
-                                            () => change({ ignored: !run.ignored }),
-                                            { hint: this.text("history.ignore_hint") },
-                                        )}
-                                    </div>`
-                          }
+                          <div class="actions">
+                              ${this.action(
+                                  run.ignored ? "mdi:undo" : "mdi:cancel",
+                                  this.text(run.ignored ? "history.take_back" : "history.ignore"),
+                                  () => change({ ignored: !run.ignored }),
+                                  { hint: this.text("history.ignore_hint") },
+                              )}
+                          </div>
                       </div>`
                     : nothing
             }
@@ -1493,6 +1467,21 @@ export class RunCycleCard extends LitElement {
             this.numbers.set(key, format);
         }
         return format.format(value);
+    }
+
+    /** An entity's state as Home Assistant shows it, when it has one. */
+    private stateOf(id: string): string | undefined {
+        const entity = this.hass!.states[id];
+        return !entity || ["unknown", "unavailable"].includes(entity.state)
+            ? undefined
+            : (this.hass!.formatEntityState?.(entity) ?? entity.state);
+    }
+
+    /** The power as it is now, without a watt's decimals. */
+    private powerOf(device: Device): string | undefined {
+        const shown = this.stateOf(device.power);
+        const { state, attributes } = this.hass!.states[device.power] ?? { state: "", attributes: {} as Record<string, unknown> };
+        return shown !== undefined && attributes.unit_of_measurement === "W" ? `${this.number(Number(state), 0)} W` : shown;
     }
 
     private litres(value: number): string {
