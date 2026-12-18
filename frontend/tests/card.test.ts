@@ -21,6 +21,8 @@ const device = (entry_id: string, changes: Partial<DeviceData> = {}): DeviceData
     programs: [{ id: "normal", name: "Normal", curve: Array<number>(60).fill(1000 / 60) }],
     program: "normal",
     reports_program: false,
+    shown: [],
+    warnings: [],
     runs: 1,
     run: null,
     ...changes,
@@ -69,7 +71,16 @@ it("shows each device's costs in its own currency", async () => {
 });
 
 it("adds the rest of the program to what a run has cost so far", async () => {
-    const run = { start: iso(NOW - 30 * MINUTE), program: "normal", program_name: "Normal", cost: 0.08, energy: 0.5, curve: [] };
+    const run = {
+        start: iso(NOW - 30 * MINUTE),
+        program: "normal",
+        program_name: "Normal",
+        cost: 0.08,
+        energy: 0.5,
+        curve: [],
+        end: null,
+        water: null,
+    };
     const { text } = await card([device("washer", { run })]);
     expect(text(".banner b")).toEqual(["Ready at about 10:30"]);
     expect(text(".tile b").slice(0, 2)).toEqual(["8.0 c", "18 c"]);
@@ -198,7 +209,16 @@ it("says in a line what it waits for", async () => {
         element.remove();
         return text(".look-rest-long")[0];
     };
-    const run = { start: iso(NOW - 30 * MINUTE), program: "normal", program_name: "Normal", cost: 0.08, energy: 0.5, curve: [] };
+    const run = {
+        start: iso(NOW - 30 * MINUTE),
+        program: "normal",
+        program_name: "Normal",
+        cost: 0.08,
+        energy: 0.5,
+        curve: [],
+        end: null,
+        water: null,
+    };
     expect(await said({ run })).toBe("ready at 10:30");
     expect(await said({ run: { ...run, program: null, program_name: null } })).toBe("running");
     expect(await said({ programs: [], program: null })).toBe("name the runs");
@@ -217,4 +237,54 @@ it("names the options it can't read", () => {
     expect(() => element.setConfig({ type: "custom:run-cycle-card", chart_rows: 9, price_low: "5" } as never)).toThrow(
         /chart_rows, price_low/,
     );
+});
+
+it("believes the device about the end of a program's first run, and tells what it is doing", async () => {
+    const run = { start: iso(NOW - 30 * MINUTE), program: "eco", program_name: "Eco", cost: 0.08, energy: 0.5, curve: [], water: 19.8 };
+    const washer = device("washer", { shown: ["sensor.phase", "sensor.gone"], run: { ...run, end: iso(NOW + 45 * MINUTE) } });
+    const { element, text } = await card([washer]);
+    const phase = (state: string) =>
+        ({
+            ...element.hass!,
+            states: { "sensor.phase": { entity_id: "sensor.phase", state, attributes: {} } },
+        }) as unknown as HomeAssistant;
+    element.hass = phase("wash");
+    await element.updateComplete;
+    expect(text(".banner b")).toEqual(["Ready at about 10:45"]);
+    expect(text(".banner small > span")).toEqual(["Running for 30 min, 45 min left", "wash, 20 L"]);
+    element.hass = phase("rinse");
+    await element.updateComplete;
+    expect(text(".banner small > span")[1]).toBe("rinse, 20 L");
+});
+
+it("fits the rest of the program to the time the device says is left", async () => {
+    const run = {
+        start: iso(NOW - 30 * MINUTE),
+        program: "normal",
+        program_name: "Normal",
+        cost: 0.08,
+        energy: 0.5,
+        curve: [8],
+        water: null,
+    };
+    const { text } = await card([device("washer", { run: { ...run, end: iso(NOW + 15 * MINUTE) } })]);
+    // A quarter of an hour at 1 kW and 20 c.
+    expect(text(".tile b").slice(0, 2)).toEqual(["8.0 c", "13 c"]);
+    expect(text(".times")).toEqual(["09:30–10:15"]);
+});
+
+it("warns only of what is on", async () => {
+    const { element } = await card([device("washer", { warnings: ["binary_sensor.detergent", "binary_sensor.softener"] })]);
+    const states = {
+        "binary_sensor.detergent": { entity_id: "binary_sensor.detergent", state: "on", attributes: { friendly_name: "Detergent low" } },
+        "binary_sensor.softener": { entity_id: "binary_sensor.softener", state: "off", attributes: {} },
+    };
+    element.hass = { ...element.hass!, states } as unknown as HomeAssistant;
+    await element.updateComplete;
+    const warnings = [...element.shadowRoot!.querySelectorAll<HTMLElement>(".warning")];
+    expect(warnings.map((each) => each.title)).toEqual(["Detergent low"]);
+    const opened = vi.fn();
+    element.addEventListener("hass-more-info", (event) => opened((event as CustomEvent).detail));
+    warnings[0]!.click();
+    expect(opened).toHaveBeenCalledWith({ entityId: "binary_sensor.detergent" });
 });

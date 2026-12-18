@@ -28,12 +28,20 @@
             "data": {
               "running_entity": "Whether the device is running",
               "running_states": "States in which the device is running",
-              "program_entities": "The device's program"
+              "program_entities": "The device's program",
+              "end_entity": "When the run ends",
+              "water_entity": "Water meter",
+              "shown_entities": "Shown while running",
+              "warning_entities": "Warnings"
             },
             "data_description": {
               "running_entity": "Used instead of the minimum power, when the device has such an entity",
               "running_states": "The states as they are in Home Assistant's developer tools. Leave empty if the entity is a binary sensor and on means running.",
-              "program_entities": "Entities whose states together tell the program, such as the program and the temperature. Without them you name the runs yourself on the card."
+              "program_entities": "Entities whose states together tell the program, such as the program and the temperature. Without them you name the runs yourself on the card.",
+              "end_entity": "The time the device itself expects to be ready. Used instead of the program's usual length, and works from a program's first run.",
+              "water_entity": "The device's total water consumption. Each run then gets its own.",
+              "shown_entities": "Entities whose states are shown on the card while the device runs, such as the phase and the spin speed",
+              "warning_entities": "Binary sensors that have an icon on the card while they are on, such as one for running out of detergent"
             }
           }
         }
@@ -96,12 +104,20 @@
             "data": {
               "running_entity": "Whether the device is running",
               "running_states": "States in which the device is running",
-              "program_entities": "The device's program"
+              "program_entities": "The device's program",
+              "end_entity": "When the run ends",
+              "water_entity": "Water meter",
+              "shown_entities": "Shown while running",
+              "warning_entities": "Warnings"
             },
             "data_description": {
               "running_entity": "Used instead of the minimum power, when the device has such an entity",
               "running_states": "The states as they are in Home Assistant's developer tools. Leave empty if the entity is a binary sensor and on means running.",
-              "program_entities": "Entities whose states together tell the program, such as the program and the temperature. Without them you name the runs yourself on the card."
+              "program_entities": "Entities whose states together tell the program, such as the program and the temperature. Without them you name the runs yourself on the card.",
+              "end_entity": "The time the device itself expects to be ready. Used instead of the program's usual length, and works from a program's first run.",
+              "water_entity": "The device's total water consumption. Each run then gets its own.",
+              "shown_entities": "Entities whose states are shown on the card while the device runs, such as the phase and the spin speed",
+              "warning_entities": "Binary sensors that have an icon on the card while they are on, such as one for running out of detergent"
             }
           }
         }

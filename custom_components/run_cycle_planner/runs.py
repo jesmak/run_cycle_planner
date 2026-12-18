@@ -25,6 +25,8 @@ class Run:
     program: str | None = None
     ignored: bool = False
     curve: list[float] | None = None
+    # In litres.
+    water: float | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Return the run for storage or the card."""
@@ -51,6 +53,20 @@ class OpenRun:
     # Whether it is low only because its readings stopped, so how it went on is not known.
     cut: bool = False
     program: str | None = None
+    # The water meter's latest reading, and the litres since the start. A run whose start had no reading gets neither.
+    meter: float | None = None
+    water: float = 0
+
+    def read_meter(self, reading: float) -> None:
+        """Add the water since the last reading.
+
+        A meter that has gone down by over a tenth has started again from zero, as in Home Assistant's statistics. A
+        smaller dip is left out.
+        """
+        if self.meter is None or 0.9 * self.meter <= reading < self.meter:
+            return
+        self.water += reading - self.meter if reading >= self.meter else reading
+        self.meter = reading
 
     def add(self, since: datetime, until: datetime, power: float) -> None:
         """Add the energy of a steady power between two moments to the minutes it belongs to."""
@@ -72,6 +88,7 @@ class OpenRun:
             program=self.program,
             ignored=self.partial or self.cut,
             curve=[round(energy, 3) for energy in curve],
+            water=None if self.meter is None else round(self.water, 1),
         )
 
 
@@ -102,7 +119,7 @@ class Detector:
             return self.run.low_since + self._delay
         return None if self.run.confirmed else self._last + self._shortest - self.run.on_time
 
-    def feed(self, now: datetime, on: bool | None, power: float | None) -> Run | None:
+    def feed(self, now: datetime, on: bool | None, power: float | None, meter: float | None = None) -> Run | None:
         """Take a reading, and return the run that it or the time before it ended.
 
         Not knowing whether the device is on counts as off, but a start after it has an unknown time, and so does the
@@ -114,7 +131,7 @@ class Detector:
             self._power = power
         if on:
             if self.run is None:
-                self.run = OpenRun(start=now, partial=not self._seen_off)
+                self.run = OpenRun(start=now, partial=not self._seen_off, meter=meter)
             self.run.low_since, self.run.cut = None, False
         else:
             self._seen_off = on is not None
@@ -122,6 +139,8 @@ class Detector:
                 self.run.low_since, self.run.cut = now, on is None
             elif self.run and on is not None:
                 self.run.cut = False
+        if self.run and meter is not None:
+            self.run.read_meter(meter)
         return self.advance(now) or finished
 
     def advance(self, now: datetime) -> Run | None:
@@ -156,6 +175,8 @@ class Detector:
             "partial": run.partial,
             "cut": run.cut,
             "program": run.program,
+            "meter": run.meter,
+            "water": run.water,
             "last": self._last.isoformat(),
             "power": self._power,
             "on": self._on,
@@ -174,6 +195,8 @@ class Detector:
             partial=data["partial"],
             cut=data["cut"],
             program=data["program"],
+            meter=data.get("meter"),
+            water=data.get("water", 0),
         )
         if now - self._last > _LONGEST_GAP:
             # Whether it has run on is not known, and a device found on has started at an unknown time again.

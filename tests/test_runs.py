@@ -114,6 +114,39 @@ def test_a_start_out_of_sight_is_unknown() -> None:
     assert run and run.ignored
 
 
+def test_a_run_has_the_water_since_its_start() -> None:
+    def _run(*meter: float | None) -> Run | None:
+        detector = Detector(timedelta(minutes=2), timedelta(minutes=5))
+        detector.feed(at(0), False, 0, 90)
+        for minute, reading in enumerate(meter):
+            detector.feed(at(10 + minute * 5), True, 600, reading)
+        # The meter's last word comes after the run, but before it is known to be over.
+        detector.feed(at(30), False, 0, meter[-1])
+        detector.feed(at(32), False, 0, meter[-1] and meter[-1] + 5)
+        detector.resume(detector.as_dict(), at(33))
+        return detector.advance(at(60))
+
+    assert _run(100, 110, None, 125).water == 30
+    # The meter started again from zero.
+    assert _run(100, 110, 3).water == 18
+    # A dip is not a start from zero.
+    assert _run(100, 110, 109.9, 120).water == 25
+    # A meter found during the run can't tell how much there was before that.
+    assert _run(None, 110, 125).water is None
+
+
+def test_a_run_stored_without_water_goes_on() -> None:
+    detector = Detector(timedelta(minutes=2), timedelta(minutes=5))
+    detector.feed(at(0), False, 0)
+    detector.feed(at(10), True, 600)
+    stored = {key: value for key, value in detector.as_dict().items() if key not in ("meter", "water")}
+    detector.resume(stored, at(12))
+    detector.feed(at(40), False, 0, 100)
+    run = detector.advance(at(60))
+    assert run.water is None
+    assert Run.from_dict({key: value for key, value in run.as_dict().items() if key != "water"}) == run
+
+
 def test_a_run_is_stored_whole() -> None:
     (run,), _ = play([(0, 600), (30, 0)], 60)
     assert Run.from_dict(run.as_dict()) == run

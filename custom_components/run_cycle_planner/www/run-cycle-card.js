@@ -662,6 +662,9 @@ function planRange(length, now, known, defaults, own) {
 function heldStart(start, length, [from, to]) {
   return clamp(Math.round(start / STEP) * STEP, from, Math.max(from, to - length));
 }
+function fitted(curve, minutes) {
+  return Array.from({ length: minutes }, (_2, index) => curve[Math.floor(index * curve.length / minutes)] ?? 0);
+}
 function binned(curve, size) {
   return Array.from({ length: Math.ceil(curve.length / size) }, (_2, index) => {
     const part = curve.slice(index * size, (index + 1) * size);
@@ -926,6 +929,7 @@ var en_default = {
     running_over: "Running for {passed}, usually {length}",
     running_unnamed: "Running for {passed}, choose its program",
     running_first: "Running for {passed}, the program's first run",
+    running_for: "Running for {passed}",
     so_far: "So far",
     whole_run: "Whole run",
     energy: "Energy"
@@ -972,6 +976,7 @@ var en_default = {
   unit: {
     hour: "h",
     minute: "min",
+    litre: "L",
     cent: "c"
   },
   editor: {
@@ -1050,6 +1055,7 @@ var fi_default = {
     running_over: "K\xE4ynniss\xE4 {passed}, tavallisesti {length}",
     running_unnamed: "K\xE4ynniss\xE4 {passed}, valitse ohjelma",
     running_first: "K\xE4ynniss\xE4 {passed}, ohjelman ensimm\xE4inen ajo",
+    running_for: "K\xE4ynniss\xE4 {passed}",
     so_far: "T\xE4h\xE4n asti",
     whole_run: "Koko ajo",
     energy: "Kulutus"
@@ -1096,6 +1102,7 @@ var fi_default = {
   unit: {
     hour: "t",
     minute: "min",
+    litre: "l",
     cent: "snt"
   },
   editor: {
@@ -2316,6 +2323,12 @@ var cardStyles = [
             margin-inline-end: -10px;
         }
 
+        /* Over the button that covers the header in the menu's layout. */
+        .icon-button.warning {
+            position: relative;
+            color: var(--run-warning);
+        }
+
         /* A row of pills keeps its place without any. */
         .look-pills {
             flex-wrap: nowrap;
@@ -2378,6 +2391,12 @@ var cardStyles = [
             font-size: 12px;
             line-height: 16px;
             color: var(--secondary-text-color);
+        }
+        .banner small > span:not(.together) {
+            display: block;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .together {
             white-space: nowrap;
@@ -2871,7 +2890,7 @@ var LINE_OPTIONS = ["layout", "grid_options", "layout_options"];
 var DEFAULT_ICON = "mdi:progress-clock";
 var DASH = "\u2013";
 var HUNDREDTHS = { EUR: "", USD: "\xA2", GBP: "p", SEK: "\xF6re", NOK: "\xF8re", DKK: "\xF8re" };
-var FOLLOWED = ["running", "program", "run_count", "cheapest_start", "cheapest_cost"];
+var FOLLOWED = ["running", "program", "run_count", "cheapest_start", "cheapest_cost", "run_end"];
 var RunCycleCard = class extends i4 {
   constructor() {
     super();
@@ -3079,12 +3098,15 @@ var RunCycleCard = class extends i4 {
     if (!before || !this.hass) {
       return true;
     }
+    const differs = (id = "") => before.states[id] !== this.hass.states[id];
+    let drawn = false;
     for (const device of this.devices.values()) {
-      if (FOLLOWED.some((key) => before.states[device.entities[key] ?? ""] !== this.hass.states[device.entities[key] ?? ""])) {
+      if (FOLLOWED.some((key) => differs(device.entities[key]))) {
         this.gather(device.entry_id);
       }
+      drawn || (drawn = [...device.shown, ...device.warnings].some(differs));
     }
-    return changed.size > 1 || before.locale !== this.hass.locale || before.config !== this.hass.config;
+    return drawn || changed.size > 1 || before.locale !== this.hass.locale || before.config !== this.hass.config;
   }
   willUpdate(changed) {
     if (changed.has("hass") && this.hass && !this.namesAt) {
@@ -3208,6 +3230,11 @@ var RunCycleCard = class extends i4 {
   programOf(device, run) {
     return device.programs.find(({ id }) => id === run.program);
   }
+  /** When the run ends: as the device says, or after its program's usual length. */
+  endOf(device, run) {
+    const program = this.programOf(device, run);
+    return run.end ? Date.parse(run.end) : program && Date.parse(run.start) + program.curve.length * MINUTE;
+  }
   scaleOf(device) {
     const coming = [...device.priceMap].filter(([slot]) => slot + SLOT > this.now).map(([, price]) => price);
     return {
@@ -3304,10 +3331,23 @@ var RunCycleCard = class extends i4 {
             <div class="look-header">
                 ${this.disc(name)}
                 <span class="look-title" title=${title}>${title}${menu && !own ? opens : A}</span>
+                ${device?.warnings.map((id) => this.warning(id))}
                 ${this.iconButton("mdi:history", this.text("card.runs_and_programs"), () => this.openHistory())} ${this.closeButton()}
             </div>
             <div class="look-sub" title=${sub}>${sub}${menu && own ? opens : A}</div>
         </div>`;
+  }
+  /** The icon of a warning that is on, which opens its entity. */
+  warning(entityId) {
+    const state = this.hass.states[entityId];
+    if (state?.state !== "on") {
+      return A;
+    }
+    const name = this.hass.formatEntityName?.(state, [{ type: "entity" }]) || String(state.attributes.friendly_name ?? entityId);
+    const open = () => this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
+    return b2`<button type="button" class="icon-button warning" title=${name} aria-label=${name} @click=${open}>
+            <ha-state-icon .hass=${this.hass} .stateObj=${state}></ha-state-icon>
+        </button>`;
   }
   iconButton(icon, label, act, kind = "") {
     return b2`<button type="button" class="icon-button ${kind}" title=${label} aria-label=${label} @click=${act}>
@@ -3430,27 +3470,33 @@ var RunCycleCard = class extends i4 {
     const start = Date.parse(run.start);
     const program = this.programOf(device, run);
     const length = program && program.curve.length * MINUTE;
-    const end = length && start + length;
+    const end = this.endOf(device, run);
     const passed = this.duration(Math.max(now - start, 0));
     const over = end !== void 0 && end - now < MINUTE;
     const title = over ? this.text("card.ready_soon") : end === void 0 ? this.text("card.running") : this.text("card.ready_about", { time: this.clock(end) });
-    const detail = over ? this.text("card.running_over", { passed, length: this.duration(length) }) : end === void 0 ? this.text(run.program ? "card.running_first" : "card.running_unnamed", { passed }) : this.text("card.running_left", { passed, left: this.duration(end - now) });
+    const detail = over ? length ? this.text("card.running_over", { passed, length: this.duration(length) }) : this.text("card.running_for", { passed }) : end === void 0 ? this.text(run.program ? "card.running_first" : "card.running_unnamed", { passed }) : this.text("card.running_left", { passed, left: this.duration(end - now) });
+    const told = device.shown.map((id) => this.hass.states[id]).filter((entity) => entity && !["unknown", "unavailable"].includes(entity.state)).map((entity) => this.hass.formatEntityState?.(entity) ?? entity.state);
+    const shown = [...told, ...run.water === null ? [] : [this.litres(run.water)]].join(", ");
     const minutes = Math.max(Math.floor((now - start) / MINUTE), 0);
-    const rest = program && curveCost(program.curve.slice(minutes), start + minutes * MINUTE, device.priceMap);
+    const usual = program?.curve.slice(minutes) ?? [];
+    const ahead = run.end ? fitted(usual, Math.max(Math.round((end - start) / MINUTE) - minutes, 0)) : usual;
+    const rest = program && curveCost(ahead, start + minutes * MINUTE, device.priceMap);
+    const used = Array.from({ length: minutes }, (_2, index) => run.curve[index] ?? run.curve[run.curve.length - 1] ?? 0);
+    const curve = run.end ? [...used, ...ahead] : program?.curve ?? run.curve;
     const cost = run.cost === null ? void 0 : run.cost * device.factor;
     const whole = cost === void 0 || rest === void 0 ? void 0 : cost + rest;
     const last = Math.max(end ?? now + HOUR, now + SLOT);
     const share = over ? 1 : end === void 0 ? 0 : clamp((now - start) / (end - start), 0, 1);
     return b2`${this.pills(device)}
             <div class="advice">
-                ${this.banner("busy", "mdi:progress-clock", title, detail)}
+                ${this.banner("busy", "mdi:progress-clock", title, shown ? b2`<span>${detail}</span><span title=${shown}>${shown}</span>` : detail)}
                 <div class="tiles">
                     ${this.tile(this.text("card.so_far"), cost === void 0 ? void 0 : this.amount(cost, device), device.unit)}
                     ${this.tile(this.text("card.whole_run"), whole === void 0 ? void 0 : this.amount(whole, device), device.unit)}
                     ${this.tile(this.text("card.energy"), this.number(run.energy, run.energy < 10 ? 2 : 1), "kWh")}
                 </div>
             </div>
-            ${this.plot(device, [start - SLOT, last + SLOT], { curve: program?.curve ?? run.curve, start, now })}
+            ${this.plot(device, [start - SLOT, last + SLOT], { curve, start, now })}
             <div class="range progress">
                 <div class="track"><div style="width: ${share * 100}%"></div></div>
                 <span style="left: 0">${this.clock(start)}</span>
@@ -3628,7 +3674,7 @@ var RunCycleCard = class extends i4 {
     const said = (program2) => `${program2.name}, ${this.duration(program2.curve.length * MINUTE)}`;
     if (device.run) {
       const program2 = this.programOf(device, device.run);
-      const end = program2 && Date.parse(device.run.start) + program2.curve.length * MINUTE;
+      const end = this.endOf(device, device.run);
       const small = !end ? device.run.program ? "" : this.text("row.choose_program") : end - now < MINUTE ? this.text("row.ready_soon") : this.text("row.ready_at", { time: this.clock(end) });
       const sub = program2 ? said(program2) : device.run.program_name ?? "";
       return { sub, curve: program2?.curve ?? device.run.curve, main: this.text("row.running"), warns: false, small };
@@ -3682,8 +3728,7 @@ var RunCycleCard = class extends i4 {
     const { now } = this;
     const warning = (long) => ({ parts: [{ long, icon: "mdi:alert-outline", tone: "warns" }], state: "issue" });
     if (device.run) {
-      const program2 = this.programOf(device, device.run);
-      const end = program2 && Date.parse(device.run.start) + program2.curve.length * MINUTE;
+      const end = this.endOf(device, device.run);
       const icon = "mdi:progress-clock";
       const part = !end ? { long: this.text("row.running"), icon } : end - now < MINUTE ? { long: this.text("row.ready_soon"), icon } : { long: this.text("row.ready_at", { time: this.clock(end) }), short: this.clock(end), icon };
       return { parts: [part], state: "running" };
@@ -3815,6 +3860,7 @@ var RunCycleCard = class extends i4 {
     });
     const about = [when, this.duration(Date.parse(run.end) - start), ...run.ignored ? [this.text("history.ignored")] : []].join(", ");
     const cost = run.cost === null || !device ? "" : `${this.amount(run.cost * device.factor, device)} ${device.unit}`;
+    const energy = `${this.number(run.energy, 2)} kWh`;
     const change = (changes) => this.change("change_run", { run_id: run.id, ...changes });
     return b2`<div class="item ${run.ignored ? "ignored" : ""}">
             <button type="button" class="row" aria-expanded=${open ? "true" : "false"} @click=${() => this.edit(run.id)}>
@@ -3824,8 +3870,8 @@ var RunCycleCard = class extends i4 {
                 >
                 ${smallCurve(run.curve)}
                 <span class="row-end"
-                    ><b>${cost || `${this.number(run.energy, 2)} kWh`}</b
-                    >${cost ? b2`<small>${this.number(run.energy, 2)} kWh</small>` : A}</span
+                    ><b>${cost || energy}</b
+                    ><small>${[...cost ? [energy] : [], ...run.water === null ? [] : [this.litres(run.water)]].join(", ")}</small></span
                 >
             </button>
             ${open ? b2`<div class="edit">
@@ -3968,6 +4014,9 @@ var RunCycleCard = class extends i4 {
       this.numbers.set(key, format);
     }
     return format.format(value);
+  }
+  litres(value) {
+    return `${this.number(value, 0)} ${this.text("unit.litre")}`;
   }
   /** A cost without its unit, in hundredths to the nearest one unless it is small, and in whole currency to two decimals. */
   amount(value, device) {

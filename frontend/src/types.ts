@@ -16,11 +16,15 @@ export interface Program {
 
 export interface RunUnderWay {
     start: string;
+    /** When the device itself says that it ends. */
+    end: string | null;
     program: string | null;
     program_name: string | null;
     cost: number | null;
     energy: number;
     curve: number[];
+    /** In litres. */
+    water: number | null;
 }
 
 /** A device's data. Prices and costs are in the currency. */
@@ -34,6 +38,9 @@ export interface DeviceData extends DeviceName {
     programs: Program[];
     program: string | null;
     reports_program: boolean;
+    /** The entities whose states are shown during a run, and the ones that warn when they are on. */
+    shown: string[];
+    warnings: string[];
     runs: number;
     run: RunUnderWay | null;
 }
@@ -47,6 +54,7 @@ export interface Run {
     program: string | null;
     ignored: boolean;
     curve: number[];
+    water: number | null;
 }
 
 export interface History {

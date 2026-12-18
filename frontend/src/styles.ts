@@ -153,6 +153,12 @@ export const cardStyles = [
             margin-inline-end: -10px;
         }
 
+        /* Over the button that covers the header in the menu's layout. */
+        .icon-button.warning {
+            position: relative;
+            color: var(--run-warning);
+        }
+
         /* A row of pills keeps its place without any. */
         .look-pills {
             flex-wrap: nowrap;
@@ -215,6 +221,12 @@ export const cardStyles = [
             font-size: 12px;
             line-height: 16px;
             color: var(--secondary-text-color);
+        }
+        .banner small > span:not(.together) {
+            display: block;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .together {
             white-space: nowrap;

@@ -29,14 +29,14 @@ async def test_a_device_is_added(hass, device) -> None:
 
 
 async def test_a_step_is_changed_alone_and_a_field_emptied(hass, device, setup) -> None:
-    entry = await setup(running_entity="binary_sensor.on", range_start="08:00:00", range_end="16:00:00")
+    entry = await setup(running_entity="binary_sensor.on", water_entity="sensor.water", range_start="08:00:00", range_end="16:00:00")
     flow = hass.config_entries.options
     result = await flow.async_init(entry.entry_id)
     result = await flow.async_configure(result["flow_id"], {"next_step_id": "device"})
     await flow.async_configure(result["flow_id"], {**DEVICE, "threshold": 12})
     await hass.async_block_till_done()
     assert entry.options["threshold"] == 12
-    assert "running_entity" not in entry.options
+    assert not {"running_entity", "water_entity"} & set(entry.options)
     assert entry.options["range_start"] == "08:00:00"
 
 

@@ -99,6 +99,11 @@ export function heldStart(start: number, length: number, [from, to]: Range): num
     return clamp(Math.round(start / STEP) * STEP, from, Math.max(from, to - length));
 }
 
+/** A curve fitted to that many minutes, at the same power. */
+export function fitted(curve: readonly number[], minutes: number): number[] {
+    return Array.from({ length: minutes }, (_, index) => curve[Math.floor((index * curve.length) / minutes)] ?? 0);
+}
+
 /** A curve as means of that many minutes, for drawing. */
 export function binned(curve: readonly number[], size: number): number[] {
     return Array.from({ length: Math.ceil(curve.length / size) }, (_, index) => {

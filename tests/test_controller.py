@@ -366,3 +366,62 @@ async def test_only_an_admin_changes_runs_and_programs(hass: HomeAssistant, devi
     ):
         assert (await _send(command, **data))["error"]["code"] == "unauthorized"
     assert (await _send("device"))["result"]["programs"] == []
+
+
+async def test_a_code_the_device_reports_is_shown_translated(hass: HomeAssistant, device: Device, setup, monkeypatch) -> None:
+    registry = er.async_get(hass)
+    cycle = registry.async_get_or_create("select", "washer", "cycle", suggested_object_id="cycle", translation_key="cycle").entity_id
+    texts = {f"component.washer.entity.select.cycle.state.{code}": name for code, name in {"2b": "AI wash", "8c": "AI wash"}.items()}
+    monkeypatch.setattr("homeassistant.helpers.translation.async_get_cached_translations", lambda *_: texts)
+    device.set(cycle, "2b")
+    device.set("sensor.temperature", "40")
+    entry = await setup(program_entities=[cycle, "sensor.temperature"])
+    controller = entry.runtime_data
+    device.power(1000)
+    await device.pass_time(3)
+    assert controller.name_of(controller.run.program) == "AI wash · 40"
+    device.power(0)
+    await device.pass_time(6)
+    assert controller.runs[0].program == "2b · 40"
+    assert device.state("select.program") == "AI wash · 40"
+    # Another code with the same name is told apart by the code.
+    device.set(cycle, "8c")
+    await device.run()
+    assert set(controller.plannable.values()) == {"AI wash · 40 (2b · 40)", "AI wash · 40 (8c · 40)"}
+    controller.rename_program("8c · 40", "Cold")
+    assert set(controller.plannable.values()) == {"AI wash · 40", "Cold"}
+    with pytest.raises(ValueError, match="name_in_use"):
+        controller.rename_program("8c · 40", "ai WASH · 40")
+
+
+async def test_the_end_is_the_devices_own_when_it_tells_one(hass: HomeAssistant, device: Device, setup) -> None:
+    # What is left of the last run's is not this one's.
+    device.set("sensor.ready", "2026-01-10T15:00:00+00:00")
+    entry = await setup(end_entity="sensor.ready", water_entity="sensor.water")
+    device.set("sensor.water", 1, unit_of_measurement="m³")
+    device.power(1000)
+    await device.pass_time(3)
+    assert (entry.runtime_data.reported_end, device.state("sensor.run_end")) == (None, "unknown")
+    device.set("sensor.ready", "2026-01-10T17:30:00+00:00")
+    device.set("sensor.water", 1.045, unit_of_measurement="m³")
+    await hass.async_block_till_done()
+    assert device.state("sensor.run_end") == "2026-01-10T17:30:00+00:00"
+    device.power(0)
+    await device.pass_time(6)
+    assert hass.states.get("event.dishwasher_run").attributes["water"] == 45
+
+
+async def test_a_meter_removed_during_a_run_leaves_it_without_water(hass: HomeAssistant, device: Device, setup) -> None:
+    device.set("sensor.water", 100, unit_of_measurement="L")
+    entry = await setup(water_entity="sensor.water")
+    device.power(1000)
+    await device.pass_time(5)
+    device.set("sensor.water", 110, unit_of_measurement="L")
+    await hass.async_block_till_done()
+    assert entry.runtime_data.run.water == 10
+    hass.config_entries.async_update_entry(entry, options={key: value for key, value in entry.options.items() if key != "water_entity"})
+    await hass.async_block_till_done()
+    await device.pass_time(5)
+    device.power(0)
+    await device.pass_time(6)
+    assert [run.water for run in entry.runtime_data.runs] == [None]

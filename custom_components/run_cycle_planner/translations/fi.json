@@ -28,12 +28,20 @@
             "data": {
               "running_entity": "Tieto siitä, onko laite käynnissä",
               "running_states": "Tilat, joissa laite on käynnissä",
-              "program_entities": "Laitteen ohjelma"
+              "program_entities": "Laitteen ohjelma",
+              "end_entity": "Ajon päättymisaika",
+              "water_entity": "Vesimittari",
+              "shown_entities": "Käynnin aikana näytettävät tiedot",
+              "warning_entities": "Varoitukset"
             },
             "data_description": {
               "running_entity": "Käytetään vähimmäistehon sijasta, jos laitteella on tällainen entiteetti",
               "running_states": "Tilat juuri sellaisina kuin ne näkyvät Home Assistantin kehittäjätyökaluissa. Jätä tyhjäksi, jos entiteetti on binäärianturi, joka on käynnin ajan päällä.",
-              "program_entities": "Entiteetit, joiden tilat yhdessä kertovat ohjelman, esimerkiksi ohjelma ja lämpötila. Ilman niitä nimeät ajot itse kortilla."
+              "program_entities": "Entiteetit, joiden tilat yhdessä kertovat ohjelman, esimerkiksi ohjelma ja lämpötila. Ilman niitä nimeät ajot itse kortilla.",
+              "end_entity": "Laitteen oma arvio valmistumisajasta. Käytetään ohjelman tavallisen keston sijasta, ja toimii jo ohjelman ensimmäisellä ajolla.",
+              "water_entity": "Laitteen veden kokonaiskulutus. Sen avulla lasketaan jokaisen ajon vedenkulutus.",
+              "shown_entities": "Entiteetit, joiden tilat näytetään kortilla laitteen ollessa käynnissä, esimerkiksi ohjelman vaihe ja linkousnopeus",
+              "warning_entities": "Binäärianturit, joiden kuvake näkyy kortilla niiden ollessa päällä, esimerkiksi tieto pesuaineen loppumisesta"
             }
           }
         }
@@ -96,12 +104,20 @@
             "data": {
               "running_entity": "Tieto siitä, onko laite käynnissä",
               "running_states": "Tilat, joissa laite on käynnissä",
-              "program_entities": "Laitteen ohjelma"
+              "program_entities": "Laitteen ohjelma",
+              "end_entity": "Ajon päättymisaika",
+              "water_entity": "Vesimittari",
+              "shown_entities": "Käynnin aikana näytettävät tiedot",
+              "warning_entities": "Varoitukset"
             },
             "data_description": {
               "running_entity": "Käytetään vähimmäistehon sijasta, jos laitteella on tällainen entiteetti",
               "running_states": "Tilat juuri sellaisina kuin ne näkyvät Home Assistantin kehittäjätyökaluissa. Jätä tyhjäksi, jos entiteetti on binäärianturi, joka on käynnin ajan päällä.",
-              "program_entities": "Entiteetit, joiden tilat yhdessä kertovat ohjelman, esimerkiksi ohjelma ja lämpötila. Ilman niitä nimeät ajot itse kortilla."
+              "program_entities": "Entiteetit, joiden tilat yhdessä kertovat ohjelman, esimerkiksi ohjelma ja lämpötila. Ilman niitä nimeät ajot itse kortilla.",
+              "end_entity": "Laitteen oma arvio valmistumisajasta. Käytetään ohjelman tavallisen keston sijasta, ja toimii jo ohjelman ensimmäisellä ajolla.",
+              "water_entity": "Laitteen veden kokonaiskulutus. Sen avulla lasketaan jokaisen ajon vedenkulutus.",
+              "shown_entities": "Entiteetit, joiden tilat näytetään kortilla laitteen ollessa käynnissä, esimerkiksi ohjelman vaihe ja linkousnopeus",
+              "warning_entities": "Binäärianturit, joiden kuvake näkyy kortilla niiden ollessa päällä, esimerkiksi tieto pesuaineen loppumisesta"
             }
           }
         }

@@ -9,9 +9,9 @@ from typing import Any
 from homeassistant.core import HomeAssistant, State
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_POWER_ENTITY, CONF_PRICE_ENTITY, CONF_PROGRAM_ENTITIES, CONF_RUNNING_ENTITY, HISTORY
+from .const import CONF_POWER_ENTITY, CONF_PRICE_ENTITY, CONF_PROGRAM_ENTITIES, CONF_RUNNING_ENTITY, CONF_WATER_ENTITY, HISTORY
 from .prices import SLOT, floor_slot
-from .readings import is_on, program_of, read_number, read_power
+from .readings import is_on, program_of, read_number, read_power, read_water
 from .runs import Detector, Run
 
 
@@ -30,7 +30,12 @@ async def read_history(hass: HomeAssistant, options: Mapping[str, Any], detector
     # Only here, as Home Assistant can be without a recorder.
     from homeassistant.components.recorder import get_instance, history  # noqa: PLC0415
 
-    entities = [options[CONF_POWER_ENTITY], options.get(CONF_RUNNING_ENTITY), options.get(CONF_PRICE_ENTITY)]
+    entities = [
+        options[CONF_POWER_ENTITY],
+        options.get(CONF_RUNNING_ENTITY),
+        options.get(CONF_WATER_ENTITY),
+        options.get(CONF_PRICE_ENTITY),
+    ]
     entities += options.get(CONF_PROGRAM_ENTITIES, [])
 
     def _read() -> Found:
@@ -55,7 +60,7 @@ async def read_history(hass: HomeAssistant, options: Mapping[str, Any], detector
 def replay(options: Mapping[str, Any], detector: Detector, states: Mapping[str, list[State]], now: datetime) -> Found:
     """Run the recorded states through the detector in the order they came."""
     found = Found()
-    power_entity, running_entity = options[CONF_POWER_ENTITY], options.get(CONF_RUNNING_ENTITY)
+    power_entity, running_entity, water_entity = (options.get(key) for key in (CONF_POWER_ENTITY, CONF_RUNNING_ENTITY, CONF_WATER_ENTITY))
     programs = options.get(CONF_PROGRAM_ENTITIES, [])
     times = {entity: [state.last_updated for state in states[entity]] for entity in programs}
 
@@ -64,14 +69,15 @@ def replay(options: Mapping[str, Any], detector: Detector, states: Mapping[str, 
         return states[entity][index - 1] if index else None
 
     changes = sorted(
-        ((state.last_updated, state) for entity in (power_entity, running_entity) if entity for state in states[entity]),
+        ((state.last_updated, state) for entity in (power_entity, running_entity, water_entity) if entity for state in states[entity]),
         key=lambda change: change[0],
     )
     latest: dict[str, State] = {}
     for moment, state in changes:
         latest[state.entity_id] = state
         power = read_power(latest.get(power_entity))
-        finished = detector.feed(moment, is_on(options, power, latest.get(running_entity) if running_entity else None), power)
+        on = is_on(options, power, latest.get(running_entity) if running_entity else None)
+        finished = detector.feed(moment, on, power, read_water(latest.get(water_entity)) if water_entity else None)
         if finished:
             found.runs.append(finished)
         if (run := detector.running) and run.program is None:

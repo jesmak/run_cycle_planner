@@ -68,6 +68,10 @@ there are usually runs to name right away.
 | Whether it is running   | entity  | Used instead of the minimum power, for a device that has such an entity                                                                                   |          |
 | States when it runs     | list    | The entity's states that mean running. Empty for a binary sensor whose on means running                                                                   |          |
 | The device's program    | entity  | One or more entities whose states together tell the program, such as the program and the temperature. Without them you name the runs yourself on the card |          |
+| When the run ends       | entity  | The time the device itself expects to be ready. Used instead of the program's usual length, and works from a program's first run                          |          |
+| Water meter             | entity  | The device's total water consumption, for the water of each run in litres                                                                                 |          |
+| Shown while running     | entity  | One or more entities whose states the card shows during a run, such as the phase and the spin speed                                                       |          |
+| Warnings                | entity  | Binary sensors that have an icon on the card while they are on, such as one for running out of detergent                                                  |          |
 
 The minimum power and the pause decide what is a run. Choose a minimum above what the device draws when it is idle, and a
 pause longer than the ones within a run. A dryer that turns its drum now and then after it has finished needs a minimum
@@ -105,6 +109,9 @@ A run that isn't like the others, such as one that was interrupted, can be ignor
 left out of its program's average. A run cut by a break in the power readings, or by Home Assistant being off for long, is ignored by
 itself, and can be taken back.
 
+A program the device tells is named the way Home Assistant shows the entity's state, so a code with a translation gets its
+translated name. When two codes are translated the same, the code is shown too. You can rename such a program like any other.
+
 Removing a program leaves its runs in the list without a name. A program the device tells comes back with its next run.
 
 The totals count every run, ignored ones included, as the energy was used all the same. Every run is
@@ -123,7 +130,7 @@ kept, but only the latest 200 are listed and have their curves.
 | Cheapest start      | When to start the program within the usual time. Without one, the `problem` attribute says why |
 | Cheapest cost       | What the program costs when started then                                                       |
 | Cost if started now | What it costs when started at once                                                             |
-| Run ends            | While the device runs, when its program is usually over                                        |
+| Run ends            | While the device runs, when it says it is ready, or when its program is usually over           |
 
 The costs need a price sensor. The entities from Program on are only for a device with Find the cheapest start on.
 
@@ -133,8 +140,9 @@ The cheapest start's `problem` is `no_program`, `no_prices` when the prices of t
 ## Events
 
 The Run event entity has two events. `started` comes when a run starts, with its `start` and `program`. `finished` comes
-when it is over, with its `start`, `end`, `minutes`, `energy` in kilowatt-hours, `cost` and `program`. The program is empty
-when it isn't known.
+when it is over, with its `start`, `end`, `minutes`, `energy` in kilowatt-hours, `cost`, `water` in litres and `program`.
+The program is empty when it isn't known, and so is the water without a meter or when the meter couldn't be read at the
+start.
 
 With the minimum power, the end is known only after the pause that ends a run, so `finished` comes that much later.
 
@@ -173,7 +181,9 @@ ends can be dragged, and so can the part between them. When the program doesn't 
 yet, the card says so and offers times that work. A time or a start set by hand stays on that screen, and doesn't change the
 sensors.
 
-While the device runs, the card shows when it is ready, what the run has cost so far and what all of it will cost.
+While the device runs, the card shows when it is ready, what the run has cost so far and what all of it will cost. With the
+entities set in the device's settings it also shows what the device is doing and the water used so far. The icon of a
+warning that is on is in the title, and pressing it opens the entity.
 
 The clock button opens the runs and the programs, where runs are named and ignored, and programs renamed and removed.
 

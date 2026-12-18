@@ -51,6 +51,7 @@
         "running_over": "Käynnissä {passed}, tavallisesti {length}",
         "running_unnamed": "Käynnissä {passed}, valitse ohjelma",
         "running_first": "Käynnissä {passed}, ohjelman ensimmäinen ajo",
+        "running_for": "Käynnissä {passed}",
         "so_far": "Tähän asti",
         "whole_run": "Koko ajo",
         "energy": "Kulutus"
@@ -97,6 +98,7 @@
     "unit": {
         "hour": "t",
         "minute": "min",
+        "litre": "l",
         "cent": "snt"
     },
     "editor": {

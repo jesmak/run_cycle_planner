@@ -51,6 +51,7 @@
         "running_over": "Running for {passed}, usually {length}",
         "running_unnamed": "Running for {passed}, choose its program",
         "running_first": "Running for {passed}, the program's first run",
+        "running_for": "Running for {passed}",
         "so_far": "So far",
         "whole_run": "Whole run",
         "energy": "Energy"
@@ -97,6 +98,7 @@
     "unit": {
         "hour": "h",
         "minute": "min",
+        "litre": "L",
         "cent": "c"
     },
     "editor": {

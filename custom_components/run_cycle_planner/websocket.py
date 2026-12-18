@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
-from .const import CONF_ICON, CONF_PRICE_ENTITY, CURVES_KEPT, DOMAIN
+from .const import CONF_ICON, CONF_PRICE_ENTITY, CONF_SHOWN_ENTITIES, CONF_WARNING_ENTITIES, CURVES_KEPT, DOMAIN
 from .controller import Controller
 
 
@@ -67,6 +67,8 @@ def ws_device(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
             ],
             "program": controller.chosen,
             "reports_program": controller.reports_program,
+            "shown": entry.options.get(CONF_SHOWN_ENTITIES, []),
+            "warnings": entry.options.get(CONF_WARNING_ENTITIES, []),
             "runs": len(controller.runs),
             "run": _run_under_way(controller),
         },
@@ -76,14 +78,17 @@ def ws_device(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
 def _run_under_way(controller: Controller) -> dict[str, Any] | None:
     if (run := controller.run) is None:
         return None
-    cost = controller.run_cost
+    cost, end = controller.run_cost, controller.reported_end
     return {
         "start": run.start.isoformat(),
+        # Only when the device tells it. The card works it out from the program otherwise.
+        "end": end.isoformat() if end else None,
         "program": run.program,
         "program_name": controller.name_of(run.program),
         "cost": None if cost is None else round(cost * controller.price_scale, 5),
         "energy": round(sum(run.curve) / 1000, 4),
         "curve": [round(energy, 2) for energy in run.curve],
+        "water": None if run.meter is None else round(run.water, 1),
     }
 
 
@@ -94,7 +99,11 @@ def ws_runs(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg
     if controller := _controller(hass, connection, msg):
         counts = Counter(run.program for run in controller.runs)
         runs = [run.as_dict() | {"curve": [round(wh, 2) for wh in run.curve or []]} for run in reversed(controller.runs[-CURVES_KEPT:])]
-        programs = [{"id": program, "name": name, "runs": counts[program]} for program, name in controller.programs.items()]
+        programs = [
+            {"id": program, "name": name, "runs": counts[program]}
+            for program, name in controller.names.items()
+            if program in controller.programs
+        ]
         connection.send_result(msg["id"], {"runs": runs, "programs": programs})
 
 

@@ -27,6 +27,7 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CONF_END_DELAY,
+    CONF_END_ENTITY,
     CONF_ICON,
     CONF_OWN_STATUS,
     CONF_PLANNING,
@@ -39,7 +40,10 @@ from .const import (
     CONF_RUNNING_ENTITY,
     CONF_RUNNING_STATES,
     CONF_SHORTEST_RUN,
+    CONF_SHOWN_ENTITIES,
     CONF_THRESHOLD,
+    CONF_WARNING_ENTITIES,
+    CONF_WATER_ENTITY,
     DEFAULT_END_DELAY,
     DEFAULT_SHORTEST_RUN,
     DEFAULT_THRESHOLD,
@@ -48,6 +52,17 @@ from .const import (
     UNIT_HUNDREDTHS,
 )
 from .prices import read_prices
+
+# The fields in the section of what the device itself tells.
+_OWN_STATUS = {
+    CONF_RUNNING_ENTITY,
+    CONF_RUNNING_STATES,
+    CONF_PROGRAM_ENTITIES,
+    CONF_END_ENTITY,
+    CONF_WATER_ENTITY,
+    CONF_SHOWN_ENTITIES,
+    CONF_WARNING_ENTITIES,
+}
 
 
 def _number(low: float, high: float, unit: str) -> NumberSelector:
@@ -81,9 +96,13 @@ def device_schema(values: Mapping[str, Any], creating: bool) -> vol.Schema:
                         SelectSelectorConfig(options=[], custom_value=True, multiple=True)
                     ),
                     _optional(CONF_PROGRAM_ENTITIES, values): EntitySelector(EntitySelectorConfig(multiple=True)),
+                    _optional(CONF_END_ENTITY, values): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="timestamp")),
+                    _optional(CONF_WATER_ENTITY, values): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="water")),
+                    _optional(CONF_SHOWN_ENTITIES, values): EntitySelector(EntitySelectorConfig(multiple=True)),
+                    _optional(CONF_WARNING_ENTITIES, values): EntitySelector(EntitySelectorConfig(domain="binary_sensor", multiple=True)),
                 }
             ),
-            {"collapsed": not (values.get(CONF_RUNNING_ENTITY) or values.get(CONF_PROGRAM_ENTITIES))},
+            {"collapsed": not any(values.get(key) for key in _OWN_STATUS)},
         ),
     }
     return vol.Schema(fields)
@@ -171,7 +190,7 @@ class PlannerOptionsFlow(OptionsFlow):
         """Change the device."""
         schema = device_schema(self.config_entry.options, False)
         if user_input is not None:
-            return self._save(schema, _flat(user_input), {CONF_RUNNING_ENTITY, CONF_RUNNING_STATES, CONF_PROGRAM_ENTITIES})
+            return self._save(schema, _flat(user_input), _OWN_STATUS)
         return self.async_show_form(step_id="device", data_schema=schema)
 
     async def async_step_price(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

@@ -11,7 +11,21 @@ import { validListRows } from "./list-size";
 import { browserLanguage, translate } from "./localize/localize";
 import { fitSegments, lineRest, markBar, measureLine, nothingToShow, placeDialog, problem, segments } from "./look";
 import type { LineFit, LinePart } from "./look";
-import { HOUR, MINUTE, SLOT, STEP, cheapestStart, clamp, curveCost, heldStart, knownUntil, planRange, priceColor, slotOf } from "./plan";
+import {
+    HOUR,
+    MINUTE,
+    SLOT,
+    STEP,
+    cheapestStart,
+    clamp,
+    curveCost,
+    fitted,
+    heldStart,
+    knownUntil,
+    planRange,
+    priceColor,
+    slotOf,
+} from "./plan";
 import type { PriceScale, RangePlan, Range } from "./plan";
 import { SideScroll } from "./side-scroll";
 import { cardStyles } from "./styles";
@@ -34,7 +48,7 @@ const DASH = "–";
 /** What a hundredth of a currency is called. A currency that isn't here is shown whole. */
 const HUNDREDTHS: Record<string, string> = { EUR: "", USD: "¢", GBP: "p", SEK: "öre", NOK: "øre", DKK: "øre" };
 /** The entities whose change means that there is something new to read. */
-const FOLLOWED = ["running", "program", "run_count", "cheapest_start", "cheapest_cost"];
+const FOLLOWED = ["running", "program", "run_count", "cheapest_start", "cheapest_cost", "run_end"];
 
 /** A device as it was read, with its prices as the card shows them. */
 interface Device extends DeviceData {
@@ -225,12 +239,15 @@ export class RunCycleCard extends LitElement {
         if (!before || !this.hass) {
             return true;
         }
+        const differs = (id = "") => before.states[id] !== this.hass!.states[id];
+        let drawn = false;
         for (const device of this.devices.values()) {
-            if (FOLLOWED.some((key) => before.states[device.entities[key] ?? ""] !== this.hass!.states[device.entities[key] ?? ""])) {
+            if (FOLLOWED.some((key) => differs(device.entities[key]))) {
                 this.gather(device.entry_id);
             }
+            drawn ||= [...device.shown, ...device.warnings].some(differs);
         }
-        return changed.size > 1 || before.locale !== this.hass.locale || before.config !== this.hass.config;
+        return drawn || changed.size > 1 || before.locale !== this.hass.locale || before.config !== this.hass.config;
     }
 
     protected willUpdate(changed: PropertyValues): void {
@@ -371,6 +388,12 @@ export class RunCycleCard extends LitElement {
         return device.programs.find(({ id }) => id === run.program);
     }
 
+    /** When the run ends: as the device says, or after its program's usual length. */
+    private endOf(device: Device, run: RunUnderWay): number | undefined {
+        const program = this.programOf(device, run);
+        return run.end ? Date.parse(run.end) : program && Date.parse(run.start) + program.curve.length * MINUTE;
+    }
+
     private scaleOf(device: Device): PriceScale {
         const coming = [...device.priceMap].filter(([slot]) => slot + SLOT > this.now).map(([, price]) => price);
         return {
@@ -506,10 +529,24 @@ export class RunCycleCard extends LitElement {
             <div class="look-header">
                 ${this.disc(name)}
                 <span class="look-title" title=${title}>${title}${menu && !own ? opens : nothing}</span>
+                ${device?.warnings.map((id) => this.warning(id))}
                 ${this.iconButton("mdi:history", this.text("card.runs_and_programs"), () => this.openHistory())} ${this.closeButton()}
             </div>
             <div class="look-sub" title=${sub}>${sub}${menu && own ? opens : nothing}</div>
         </div>`;
+    }
+
+    /** The icon of a warning that is on, which opens its entity. */
+    private warning(entityId: string): TemplateResult | typeof nothing {
+        const state = this.hass!.states[entityId];
+        if (state?.state !== "on") {
+            return nothing;
+        }
+        const name = this.hass!.formatEntityName?.(state, [{ type: "entity" }]) || String(state.attributes.friendly_name ?? entityId);
+        const open = () => this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
+        return html`<button type="button" class="icon-button warning" title=${name} aria-label=${name} @click=${open}>
+            <ha-state-icon .hass=${this.hass} .stateObj=${state}></ha-state-icon>
+        </button>`;
     }
 
     private iconButton(icon: string, label: string, act: () => void, kind = ""): TemplateResult {
@@ -655,7 +692,7 @@ export class RunCycleCard extends LitElement {
         const start = Date.parse(run.start);
         const program = this.programOf(device, run);
         const length = program && program.curve.length * MINUTE;
-        const end = length && start + length;
+        const end = this.endOf(device, run);
         const passed = this.duration(Math.max(now - start, 0));
         const over = end !== undefined && end - now < MINUTE;
         const title = over
@@ -664,27 +701,39 @@ export class RunCycleCard extends LitElement {
               ? this.text("card.running")
               : this.text("card.ready_about", { time: this.clock(end) });
         const detail = over
-            ? this.text("card.running_over", { passed, length: this.duration(length!) })
+            ? length
+                ? this.text("card.running_over", { passed, length: this.duration(length) })
+                : this.text("card.running_for", { passed })
             : end === undefined
               ? this.text(run.program ? "card.running_first" : "card.running_unnamed", { passed })
               : this.text("card.running_left", { passed, left: this.duration(end - now) });
-        // What has been used is known, and the rest is as the program usually is.
+        const told = device.shown
+            .map((id) => this.hass!.states[id])
+            .filter((entity) => entity && !["unknown", "unavailable"].includes(entity.state))
+            .map((entity) => this.hass!.formatEntityState?.(entity!) ?? entity!.state);
+        const shown = [...told, ...(run.water === null ? [] : [this.litres(run.water)])].join(", ");
+        // What has been used is known, and the rest is as the program usually is, in the time that the device says is left.
         const minutes = Math.max(Math.floor((now - start) / MINUTE), 0);
-        const rest = program && curveCost(program.curve.slice(minutes), start + minutes * MINUTE, device.priceMap);
+        const usual = program?.curve.slice(minutes) ?? [];
+        const ahead = run.end ? fitted(usual, Math.max(Math.round((end! - start) / MINUTE) - minutes, 0)) : usual;
+        const rest = program && curveCost(ahead, start + minutes * MINUTE, device.priceMap);
+        // The latest minutes may not have been read yet.
+        const used = Array.from({ length: minutes }, (_, index) => run.curve[index] ?? run.curve[run.curve.length - 1] ?? 0);
+        const curve = run.end ? [...used, ...ahead] : (program?.curve ?? run.curve);
         const cost = run.cost === null ? undefined : run.cost * device.factor;
         const whole = cost === undefined || rest === undefined ? undefined : cost + rest;
         const last = Math.max(end ?? now + HOUR, now + SLOT);
         const share = over ? 1 : end === undefined ? 0 : clamp((now - start) / (end - start), 0, 1);
         return html`${this.pills(device)}
             <div class="advice">
-                ${this.banner("busy", "mdi:progress-clock", title, detail)}
+                ${this.banner("busy", "mdi:progress-clock", title, shown ? html`<span>${detail}</span><span title=${shown}>${shown}</span>` : detail)}
                 <div class="tiles">
                     ${this.tile(this.text("card.so_far"), cost === undefined ? undefined : this.amount(cost, device), device.unit)}
                     ${this.tile(this.text("card.whole_run"), whole === undefined ? undefined : this.amount(whole, device), device.unit)}
                     ${this.tile(this.text("card.energy"), this.number(run.energy, run.energy < 10 ? 2 : 1), "kWh")}
                 </div>
             </div>
-            ${this.plot(device, [start - SLOT, last + SLOT], { curve: program?.curve ?? run.curve, start, now })}
+            ${this.plot(device, [start - SLOT, last + SLOT], { curve, start, now })}
             <div class="range progress">
                 <div class="track"><div style="width: ${share * 100}%"></div></div>
                 <span style="left: 0">${this.clock(start)}</span>
@@ -927,7 +976,7 @@ export class RunCycleCard extends LitElement {
         const said = (program: Program) => `${program.name}, ${this.duration(program.curve.length * MINUTE)}`;
         if (device.run) {
             const program = this.programOf(device, device.run);
-            const end = program && Date.parse(device.run.start) + program.curve.length * MINUTE;
+            const end = this.endOf(device, device.run);
             const small = !end
                 ? device.run.program
                     ? ""
@@ -992,8 +1041,7 @@ export class RunCycleCard extends LitElement {
         const { now } = this;
         const warning = (long: string) => ({ parts: [{ long, icon: "mdi:alert-outline", tone: "warns" }], state: "issue" });
         if (device.run) {
-            const program = this.programOf(device, device.run);
-            const end = program && Date.parse(device.run.start) + program.curve.length * MINUTE;
+            const end = this.endOf(device, device.run);
             const icon = "mdi:progress-clock";
             const part = !end
                 ? { long: this.text("row.running"), icon }
@@ -1223,6 +1271,7 @@ export class RunCycleCard extends LitElement {
         });
         const about = [when, this.duration(Date.parse(run.end) - start), ...(run.ignored ? [this.text("history.ignored")] : [])].join(", ");
         const cost = run.cost === null || !device ? "" : `${this.amount(run.cost * device.factor, device)} ${device.unit}`;
+        const energy = `${this.number(run.energy, 2)} kWh`;
         const change = (changes: Record<string, unknown>) => this.change("change_run", { run_id: run.id, ...changes });
         return html`<div class="item ${run.ignored ? "ignored" : ""}">
             <button type="button" class="row" aria-expanded=${open ? "true" : "false"} @click=${() => this.edit(run.id)}>
@@ -1232,8 +1281,8 @@ export class RunCycleCard extends LitElement {
                 >
                 ${smallCurve(run.curve)}
                 <span class="row-end"
-                    ><b>${cost || `${this.number(run.energy, 2)} kWh`}</b
-                    >${cost ? html`<small>${this.number(run.energy, 2)} kWh</small>` : nothing}</span
+                    ><b>${cost || energy}</b
+                    ><small>${[...(cost ? [energy] : []), ...(run.water === null ? [] : [this.litres(run.water)])].join(", ")}</small></span
                 >
             </button>
             ${
@@ -1407,6 +1456,10 @@ export class RunCycleCard extends LitElement {
             this.numbers.set(key, format);
         }
         return format.format(value);
+    }
+
+    private litres(value: number): string {
+        return `${this.number(value, 0)} ${this.text("unit.litre")}`;
     }
 
     /** A cost without its unit, in hundredths to the nearest one unless it is small, and in whole currency to two decimals. */
