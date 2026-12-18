@@ -98,8 +98,9 @@ The coming prices are read from a sensor's attributes in either of two forms, by
 
 ## Programs
 
-A run of a device that doesn't tell its program is unnamed until you name it on the card, under Runs and programs. Naming
-it gives it a program you have, or makes a new one. A run under way can be given its program too.
+A run of a device that doesn't tell its program is unnamed until you name it on the card, under Runs and programs.
+Naming it gives it a program you have, or makes a new one. A run under way can be named too, from the pill after the
+programs.
 
 From then on, a finished run that is like one of your programs gets its name by itself. The length may differ from the
 program's average by 10 %, the energy by 15 %, and the load curves have to be alike too. A run that is like none of your

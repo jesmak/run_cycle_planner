@@ -288,3 +288,25 @@ it("warns only of what is on", async () => {
     warnings[0]!.click();
     expect(opened).toHaveBeenCalledWith({ entityId: "binary_sensor.detergent" });
 });
+
+it("names the run under way, also the first of a device without programs", async () => {
+    const start = iso(NOW - 30 * MINUTE);
+    const run = { start, end: null, program: null, program_name: null, cost: 0.08, energy: 0.5, curve: [8], water: null };
+    const dryer = device("dryer", { programs: [], program: null, runs: 0, run });
+    const { element, text } = await card([dryer]);
+    const root = element.shadowRoot!;
+    expect(text(".look-pill")).toEqual(["Name the program"]);
+    const sent: Record<string, unknown>[] = [];
+    const hass = answering(element, [dryer], { runs: [], programs: [] });
+    element.hass = { ...hass, callWS: (message: Record<string, unknown>) => (sent.push(message), hass.callWS!(message)) } as HomeAssistant;
+    root.querySelector<HTMLElement>(".look-pill")!.click();
+    await settle(element);
+    expect(text(".look-dialog .row small")[0]).toMatch(/30 min, running$/);
+    expect(root.querySelector(".actions")).toBeNull();
+    root.querySelector<HTMLInputElement>(".edit input")!.value = "Cotton";
+    root.querySelector<HTMLElement>(".edit .save")!.click();
+    await settle(element);
+    expect(sent).toContainEqual({ type: "run_cycle_planner/change_run", entry_id: "dryer", run_id: start, new_program: "Cotton" });
+    const { text: after } = await card([{ ...dryer, run: { ...run, program: "x", program_name: "Cotton" } }]);
+    expect(after(".look-pill.on")).toEqual(["Cotton"]);
+});

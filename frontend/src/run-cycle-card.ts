@@ -573,7 +573,25 @@ export class RunCycleCard extends LitElement {
                         ${program.name}
                     </button>`,
             )}
+            ${run && !fixed ? this.namePill(device, run) : nothing}
         </div>`;
+    }
+
+    /** Opens the run under way in the history to be named. A new program, which has no curve yet, has its name here. */
+    private namePill(device: Device, run: RunUnderWay): TemplateResult {
+        const named = run.program !== null && !this.programOf(device, run);
+        return html`<button
+            type="button"
+            class="look-pill ${named ? "on" : ""}"
+            aria-haspopup="dialog"
+            @click=${() => {
+                this.openHistory();
+                this.tab = "runs";
+                this.edited = run.start;
+            }}
+        >
+            ${named ? run.program_name : this.text("history.name_run")}
+        </button>`;
     }
 
     private banner(kind: string, icon: string, title: string, detail: unknown, aside: unknown = nothing): TemplateResult {
@@ -1232,7 +1250,13 @@ export class RunCycleCard extends LitElement {
                 </button>`,
         );
         const items =
-            history && (tab === "runs" ? history.runs.map((run) => this.pastRun(run, history, device)) : this.programRows(history, device));
+            history &&
+            (tab === "runs"
+                ? [
+                      ...(device?.run && !device.reports_program ? [this.pastRun(this.asRun(device.run), history, device, true)] : []),
+                      ...history.runs.map((run) => this.pastRun(run, history, device)),
+                  ]
+                : this.programRows(history, device));
         return this.dialogOf(
             "history",
             this.text("card.runs_and_programs"),
@@ -1261,7 +1285,12 @@ export class RunCycleCard extends LitElement {
         return this.wrong ? html`<div class="wrong" role="alert">${this.text(`history.${this.wrong}`)}</div>` : nothing;
     }
 
-    private pastRun(run: Run, history: History, device?: Device): TemplateResult {
+    /** The run under way as a finished one, with the ID it will have then. */
+    private asRun(run: RunUnderWay): Run {
+        return { ...run, id: run.start, end: new Date(this.now).toISOString(), ignored: false };
+    }
+
+    private pastRun(run: Run, history: History, device?: Device, underWay = false): TemplateResult {
         const open = this.edited === run.id;
         const start = Date.parse(run.start);
         const program = history.programs.find(({ id }) => id === run.program);
@@ -1269,7 +1298,11 @@ export class RunCycleCard extends LitElement {
             date: this.format(start, { weekday: "short", day: "numeric", month: "numeric" }),
             time: this.clock(start),
         });
-        const about = [when, this.duration(Date.parse(run.end) - start), ...(run.ignored ? [this.text("history.ignored")] : [])].join(", ");
+        const about = [
+            when,
+            this.duration(Date.parse(run.end) - start),
+            ...(underWay ? [this.text("row.running")] : run.ignored ? [this.text("history.ignored")] : []),
+        ].join(", ");
         const cost = run.cost === null || !device ? "" : `${this.amount(run.cost * device.factor, device)} ${device.unit}`;
         const energy = `${this.number(run.energy, 2)} kWh`;
         const change = (changes: Record<string, unknown>) => this.change("change_run", { run_id: run.id, ...changes });
@@ -1306,14 +1339,18 @@ export class RunCycleCard extends LitElement {
                                   : nothing
                           }
                           ${this.nameForm("", this.text("history.new_program"), (name) => change({ new_program: name }))} ${this.error()}
-                          <div class="actions">
-                              ${this.action(
-                                  run.ignored ? "mdi:undo" : "mdi:cancel",
-                                  this.text(run.ignored ? "history.take_back" : "history.ignore"),
-                                  () => change({ ignored: !run.ignored }),
-                                  { hint: this.text("history.ignore_hint") },
-                              )}
-                          </div>
+                          ${
+                              underWay
+                                  ? nothing
+                                  : html`<div class="actions">
+                                        ${this.action(
+                                            run.ignored ? "mdi:undo" : "mdi:cancel",
+                                            this.text(run.ignored ? "history.take_back" : "history.ignore"),
+                                            () => change({ ignored: !run.ignored }),
+                                            { hint: this.text("history.ignore_hint") },
+                                        )}
+                                    </div>`
+                          }
                       </div>`
                     : nothing
             }

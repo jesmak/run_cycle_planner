@@ -343,8 +343,13 @@ class Controller:
 
     @callback
     def change_run(self, run_id: str, changes: Mapping[str, Any]) -> None:
-        """Give a run a program, an old one by its ID or a new one by its name, or ignore it or take that back."""
-        run = next((run for run in self.runs if run.id == run_id), None)
+        """Give a run a program, an old one by its ID or a new one by its name, or ignore it or take that back.
+
+        The run under way can be given a program too. It has the ID it will have once it is over.
+        """
+        run: Run | OpenRun | None = next((run for run in self.runs if run.id == run_id), None)
+        if run is None and self.run and self.run.start.isoformat() == run_id:
+            run = self.run
         if run is None:
             raise ValueError("not_found")
         if "new_program" in changes:
@@ -353,7 +358,8 @@ class Controller:
             if changes["program"] is not None and changes["program"] not in self.programs:
                 raise ValueError("not_found")
             run.program = changes["program"]
-        run.ignored = changes.get("ignored", run.ignored)
+        if isinstance(run, Run):
+            run.ignored = changes.get("ignored", run.ignored)
         self._learn()
         self._save()
         self._changed()

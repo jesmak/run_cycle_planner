@@ -425,3 +425,17 @@ async def test_a_meter_removed_during_a_run_leaves_it_without_water(hass: HomeAs
     device.power(0)
     await device.pass_time(6)
     assert [run.water for run in entry.runtime_data.runs] == [None]
+
+
+async def test_the_run_under_way_is_named(hass: HomeAssistant, device: Device, setup) -> None:
+    entry = await setup()
+    controller = entry.runtime_data
+    device.power(1000)
+    await device.pass_time(10)
+    controller.change_run(controller.run.start.isoformat(), NAMED)
+    assert controller.name_of(controller.run.program) == "Normal"
+    await device.pass_time(50)
+    device.power(0)
+    await device.pass_time(6)
+    assert controller.runs[0].program == controller.chosen
+    assert device.state("select.program") == "Normal"
