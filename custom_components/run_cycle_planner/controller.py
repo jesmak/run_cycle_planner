@@ -196,8 +196,9 @@ class Controller:
         power = read_power(self._state(CONF_POWER_ENTITY))
         on = is_on(self.options, power, self._state(CONF_RUNNING_ENTITY))
         finished = self.detector.feed(now, on, power, read_water(self._state(CONF_WATER_ENTITY)))
-        self._follow_program()
-        self._advanced(finished)
+        # A reading of an idle device changes nothing the entities show, unless the device chose another program.
+        followed = self._follow_program()
+        self._advanced(finished, tell=bool(finished or self.run or followed))
 
     @callback
     def _minute_passed(self, now: datetime) -> None:
@@ -228,7 +229,7 @@ class Controller:
         self._advanced(self.detector.advance(dt_util.utcnow()))
 
     @callback
-    def _advanced(self, finished: Run | None) -> None:
+    def _advanced(self, finished: Run | None, tell: bool = True) -> None:
         """Tell what the detector came to, and wait for what it waits for."""
         if finished:
             self.guessed = None
@@ -245,7 +246,8 @@ class Controller:
             self._timer = async_track_point_in_utc_time(self.hass, self._time_is_due, max(due, dt_util.utcnow()))
         if run and dt_util.utcnow() - self._saved >= _SAVE_WHILE_RUNNING:
             self._save()
-        self._changed()
+        if tell:
+            self._changed()
 
     @callback
     def _finish(self, run: Run, tell: bool = True) -> None:
@@ -283,19 +285,23 @@ class Controller:
         entities = self.options.get(CONF_PROGRAM_ENTITIES, [])
         return program_of([self.hass.states.get(entity) for entity in entities])
 
-    def _follow_program(self) -> None:
-        """Choose the program the device has been set to, and give it to the run that didn't have it yet."""
+    def _follow_program(self) -> bool:
+        """Choose the program the device has been set to, and give it to the run that didn't have it yet.
+
+        Return whether the device chose another program.
+        """
         if not (program := self._reported_program()):
-            return
+            return False
         if self.run and self.run.program is None:
             self.run.program = program
         if program == self._reported:
-            return
+            return False
         self._reported = program
         if program in self._curves:
             self.chosen = program
             self._replan()
         self._save()
+        return True
 
     def name_of(self, program: str | None) -> str | None:
         """Return a program's name."""

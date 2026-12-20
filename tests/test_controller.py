@@ -278,6 +278,23 @@ async def test_the_device_tells_its_program(hass: HomeAssistant, device: Device,
     assert device.state("select.program") == "cotton · 40"
 
 
+async def test_an_idle_devices_readings_write_nothing(hass: HomeAssistant, device: Device, setup) -> None:
+    entry = await setup()
+    told: list[None] = []
+    entry.runtime_data.add_listener(lambda: told.append(None))
+    for watts in (0.5, 1.2, 0.8):
+        device.power(watts)
+        await hass.async_block_till_done()
+    assert told == []
+    device.power(1000)
+    await hass.async_block_till_done()
+    await device.pass_time(2)
+    told.clear()
+    device.power(1100)
+    await hass.async_block_till_done()
+    assert len(told) == 1
+
+
 async def test_what_the_history_gave_is_saved_at_once(hass: HomeAssistant, device: Device, setup, hass_storage) -> None:
     entry = await setup()
     await device.pass_time(1)
