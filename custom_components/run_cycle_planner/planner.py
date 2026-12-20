@@ -86,6 +86,10 @@ def guess(curve: Sequence[float], programs: Mapping[str, Sequence[float]], unnam
     average = programs[best]
     if apart[best] > _BEGINNING_OFF or len(curve) > (1 + _LENGTH_OFF) * len(average):
         return None
+    # A long like beginning would otherwise outweigh a power that has clearly gone another way since.
+    usual = sum(average[: len(curve)])
+    if abs(sum(curve) - usual) > _ENERGY_OFF * usual:
+        return None
     enough = min(max(_TIMES_FURTHER * apart[best], apart[best] + _FURTHER), _BEGINNING_OFF)
     if any(off <= enough for program, off in apart.items() if program != best):
         return None

@@ -77,6 +77,11 @@ The minimum power and the pause decide what is a run. Choose a minimum above wha
 pause longer than the ones within a run. A dryer that turns its drum now and then after it has finished needs a minimum
 above what the turning takes.
 
+A device that tells by itself whether it is running needs neither. Its run is over when it says so, and a new start always
+begins a new run, however soon it comes. If the device also tells when it is paused, choose an entity with that state and
+add it to the states when it runs, such as `active` and `pause`. Otherwise a pause ends the run. The pause that ends a run is
+then only for times when the entity is unavailable.
+
 ### Price of electricity
 
 | Name              | Type   | Description                                                                                                                                                           | Default              |
@@ -108,7 +113,8 @@ programs, or like several, is left for you to name.
 While a run is under way, its program is guessed from how it has begun. The guess is shown with a question mark, and the
 end time and the cost of the whole run come from it. It is made as soon as the run is like one of your programs and
 clearly less like the others and your earlier unnamed runs, so programs that begin alike are told apart only once they
-differ. The guess isn't saved. The run gets its program when it is over, as above.
+differ. It is dropped when the energy used so far is over 15 % off the program's. The guess isn't saved. The run gets its
+program when it is over, as above.
 
 A run that isn't like the others, such as one that was interrupted, can be ignored. It stays in the list, greyed, but is
 left out of its program's average. A run cut by a break in the power readings, or by Home Assistant being off for long, is ignored by
@@ -152,7 +158,8 @@ when it is over, with its `start`, `end`, `minutes`, `energy` in kilowatt-hours,
 The program is empty when it isn't known, and so is the water without a meter or when the meter couldn't be read at the
 start.
 
-With the minimum power, the end is known only after the pause that ends a run, so `finished` comes that much later.
+With the minimum power, the end is known only after the pause that ends a run, so `finished` comes that much later. When
+the device tells by itself that it is done, `finished` comes a minute later, as its water meter can be behind.
 
 ## Actions
 

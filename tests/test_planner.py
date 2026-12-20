@@ -68,6 +68,13 @@ def test_a_run_under_way_is_guessed_once_nothing_else_is_like_it() -> None:
     assert guess([*run, 5.0], {"long": long}, []) is None
 
 
+def test_a_guess_is_dropped_once_the_run_draws_clearly_more() -> None:
+    usual = [20.0] * 100
+    run = [20.0] * 40 + [28.0] * 60
+    assert guess(run[:50], {"usual": usual}, []) == "usual"
+    assert guess(run[:70], {"usual": usual}, []) is None
+
+
 def test_a_cost_needs_every_price() -> None:
     assert curve_cost(HOUR, FIRST, prices(10, 10, 20, 20)) == pytest.approx(15)
     assert curve_cost(HOUR, FIRST, prices(10, 10, 20)) is None

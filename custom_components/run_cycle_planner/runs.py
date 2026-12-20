@@ -11,6 +11,8 @@ from typing import Any
 MINUTE = timedelta(minutes=1)
 # A run goes on over a restart of Home Assistant no longer than this, with the power it had before.
 _LONGEST_GAP = timedelta(minutes=15)
+# A device that says itself that it is off is done, but its last readings, such as the water's, can come after that.
+_LAST_READINGS = timedelta(minutes=1)
 
 
 @dataclass
@@ -95,10 +97,14 @@ class OpenRun:
 class Detector:
     """Follows one device. Times have to come in order."""
 
-    def __init__(self, shortest: timedelta, delay: timedelta) -> None:
-        """Take how long a run has to be at least, and how long the device has to be off for the run to be over."""
+    def __init__(self, shortest: timedelta, delay: timedelta, own_word: bool = False) -> None:
+        """Take how long a run has to be at least, and how long the device has to be off for the run to be over.
+
+        A device whose own word tells whether it is on has no pauses to wait out, so the delay is only for not knowing.
+        """
         self._shortest = shortest
         self._delay = delay
+        self._own_word = own_word
         self.run: OpenRun | None = None
         self._on = False
         self._power = 0.0
@@ -111,12 +117,18 @@ class Detector:
         """Return the run under way once it is known to be one."""
         return self.run if self.run and self.run.confirmed else None
 
+    def _over(self, run: OpenRun) -> datetime | None:
+        """Return when a run whose device is off is over."""
+        if run.low_since is None:
+            return None
+        return run.low_since + (_LAST_READINGS if self._own_word and not run.cut else self._delay)
+
     def due(self) -> datetime | None:
         """Return when the run is confirmed or over if nothing changes before that."""
         if self.run is None or self._last is None:
             return None
-        if self.run.low_since:
-            return self.run.low_since + self._delay
+        if over := self._over(self.run):
+            return over
         return None if self.run.confirmed else self._last + self._shortest - self.run.on_time
 
     def feed(self, now: datetime, on: bool | None, power: float | None, meter: float | None = None) -> Run | None:
@@ -130,6 +142,10 @@ class Detector:
         if power is not None:
             self._power = power
         if on:
+            if self._own_word and self.run and self.run.low_since and not self.run.cut:
+                if meter is not None:
+                    self.run.read_meter(meter)
+                finished = self._end(self.run.low_since)
             if self.run is None:
                 self.run = OpenRun(start=now, partial=not self._seen_off, meter=meter)
             self.run.low_since, self.run.cut = None, False
@@ -153,7 +169,7 @@ class Detector:
             run.on_time += now - last
         if run.on_time >= self._shortest:
             run.confirmed = True
-        if run.low_since and now - run.low_since >= self._delay:
+        if run.low_since and (over := self._over(run)) and now >= over:
             return self._end(run.low_since)
         return None
 

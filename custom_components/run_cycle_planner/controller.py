@@ -496,4 +496,8 @@ class Controller:
 
 def new_detector(options: Mapping[str, Any]) -> Detector:
     """Return a detector with the device's settings."""
-    return Detector(timedelta(minutes=options[CONF_SHORTEST_RUN]), timedelta(minutes=options[CONF_END_DELAY]))
+    return Detector(
+        timedelta(minutes=options[CONF_SHORTEST_RUN]),
+        timedelta(minutes=options[CONF_END_DELAY]),
+        own_word=bool(options.get(CONF_RUNNING_ENTITY)),
+    )

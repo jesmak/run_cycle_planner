@@ -36,7 +36,7 @@
             },
             "data_description": {
               "running_entity": "Used instead of the minimum power, when the device has such an entity",
-              "running_states": "The states as they are in Home Assistant's developer tools. Leave empty if the entity is a binary sensor and on means running.",
+              "running_states": "The states as they are in Home Assistant's developer tools. Include the state for a pause too if the device has one, as a pause ends the run otherwise. Leave empty if the entity is a binary sensor and on means running.",
               "program_entities": "Entities whose states together tell the program, such as the program and the temperature. Without them you name the runs yourself on the card.",
               "end_entity": "The time the device itself expects to be ready. Used instead of the program's usual length, and works from a program's first run.",
               "water_entity": "The device's total water consumption. Each run then gets its own.",
@@ -112,7 +112,7 @@
             },
             "data_description": {
               "running_entity": "Used instead of the minimum power, when the device has such an entity",
-              "running_states": "The states as they are in Home Assistant's developer tools. Leave empty if the entity is a binary sensor and on means running.",
+              "running_states": "The states as they are in Home Assistant's developer tools. Include the state for a pause too if the device has one, as a pause ends the run otherwise. Leave empty if the entity is a binary sensor and on means running.",
               "program_entities": "Entities whose states together tell the program, such as the program and the temperature. Without them you name the runs yourself on the card.",
               "end_entity": "The time the device itself expects to be ready. Used instead of the program's usual length, and works from a program's first run.",
               "water_entity": "The device's total water consumption. Each run then gets its own.",
