@@ -43,6 +43,8 @@ _LOGGER = logging.getLogger(__name__)
 # A run under way is saved this often, for a crash or a power cut.
 _SAVE_WHILE_RUNNING = timedelta(minutes=5)
 _PAST_PRICES = timedelta(days=2)
+# Longer than any appliance's run, so a device's own end past it is a wrong one.
+_LONGEST_RUN = timedelta(days=1)
 # A run under way is compared every minute with the latest runs without a program, at most this many.
 _UNNAMED_COMPARED = 20
 
@@ -502,9 +504,12 @@ class Controller:
 
     @property
     def reported_end(self) -> datetime | None:
-        """Return when the device itself says that the run under way ends. A time from before the run is the last run's."""
+        """Return when the device itself says that the run under way ends.
+
+        A time from before the run is the last run's, and one more than a day after its start is no run's end.
+        """
         end = read_time(self._state(CONF_END_ENTITY))
-        return end if end and self.run and end > self.run.start else None
+        return end if end and self.run and self.run.start < end <= self.run.start + _LONGEST_RUN else None
 
     @property
     def run_cost(self) -> float | None:

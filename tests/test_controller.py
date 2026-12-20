@@ -490,6 +490,12 @@ async def test_the_end_is_the_devices_own_when_it_tells_one(hass: HomeAssistant,
     device.set("sensor.water", 1.045, unit_of_measurement="m³")
     await hass.async_block_till_done()
     assert device.state("sensor.run_end") == "2026-01-10T17:30:00+00:00"
+    # A time far beyond any run is no end.
+    device.set("sensor.ready", "2027-01-10T17:30:00+00:00")
+    await hass.async_block_till_done()
+    assert entry.runtime_data.reported_end is None
+    device.set("sensor.ready", "2026-01-10T17:30:00+00:00")
+    await hass.async_block_till_done()
     running = hass.states.get("binary_sensor.dishwasher_running").attributes
     assert (running["program"], running["start"], running["end"]) == (None, entry.runtime_data.run.start, entry.runtime_data.run_end)
     device.power(0)
