@@ -278,6 +278,13 @@ async def test_the_device_tells_its_program(hass: HomeAssistant, device: Device,
     assert device.state("select.program") == "cotton · 40"
 
 
+async def test_what_the_history_gave_is_saved_at_once(hass: HomeAssistant, device: Device, setup, hass_storage) -> None:
+    entry = await setup()
+    await device.pass_time(1)
+    # Without it, every start would read the recorder's history again until a run ended.
+    assert hass_storage[f"{DOMAIN}.{entry.entry_id}"]["data"]["runs"] == []
+
+
 async def test_a_run_under_way_is_saved_for_a_crash(hass: HomeAssistant, device: Device, setup, hass_storage) -> None:
     entry = await setup()
     for minute in range(1, 19):

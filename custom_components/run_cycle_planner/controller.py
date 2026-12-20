@@ -105,6 +105,8 @@ class Controller:
             self.prices = found.prices
             for run in found.runs:
                 self._finish(run, tell=False)
+            # Saved at once, or every start would read the history again until the next run ends.
+            self._save()
         # A run known from before is not a new one.
         self._announced = self.detector.running
         self._learn()
