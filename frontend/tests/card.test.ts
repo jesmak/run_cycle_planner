@@ -67,6 +67,18 @@ it("tells the cheapest start and what it saves", async () => {
     expect(text(".tile b")).toEqual(["5.0 c", "20 c", "15 c"]);
 });
 
+it("goes back to the cheapest start once a start picked by hand has passed", async () => {
+    const { element, text } = await card([device("washer")]);
+    const picking = element as unknown as { starts: Map<string, number> };
+    picking.starts = new Map([["washer", NOW + 15 * MINUTE]]);
+    await settle(element);
+    expect(text(".banner b")).toEqual(["Start at 10:15"]);
+    vi.advanceTimersByTime(31 * MINUTE);
+    await settle(element);
+    expect(text(".banner b")).toEqual(["Start at 13:00"]);
+    expect(picking.starts.size).toBe(0);
+});
+
 it("shows each device's costs in its own currency", async () => {
     const { text } = await card([device("washer"), device("dryer", { currency: "CHF" })]);
     expect(text(".others .row-end small")).toEqual(["0.05 CHF, now 0.20"]);

@@ -222,6 +222,10 @@ export class RunCycleCard extends LitElement {
             return;
         }
         const quarter = slotOf(before) !== slotOf(this.now);
+        const gone = [...this.starts.keys()].filter((id) => this.picked(id) === undefined);
+        if (gone.length) {
+            this.starts = new Map([...this.starts].filter(([id]) => !gone.includes(id)));
+        }
         for (const device of this.devices.values()) {
             if (quarter || (device.run && this.now - device.readAt >= MINUTE)) {
                 this.gather(device.entry_id);
@@ -378,9 +382,15 @@ export class RunCycleCard extends LitElement {
         if (cheapest === undefined) {
             return { ...plan, problem: plan.problem ?? "prices", program, known };
         }
-        const picked = this.starts.get(device.entry_id);
+        const picked = this.picked(device.entry_id);
         const start = picked === undefined ? cheapest : heldStart(picked, length, plan.range);
         return { ...plan, program, known, cheapest, start, cost: cost(start), costNow: cost(now) };
+    }
+
+    /** The start picked by hand, until its quarter has passed. Then the cheapest start counts again. */
+    private picked(id: string): number | undefined {
+        const picked = this.starts.get(id);
+        return picked !== undefined && picked + SLOT > this.now ? picked : undefined;
     }
 
     /** The run's program or the guess of it, which has a question mark, if it has runs to know its length from. */

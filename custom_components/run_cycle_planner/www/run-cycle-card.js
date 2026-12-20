@@ -3101,6 +3101,10 @@ var RunCycleCard = class extends i4 {
       return;
     }
     const quarter = slotOf(before) !== slotOf(this.now);
+    const gone = [...this.starts.keys()].filter((id) => this.picked(id) === void 0);
+    if (gone.length) {
+      this.starts = new Map([...this.starts].filter(([id]) => !gone.includes(id)));
+    }
     for (const device of this.devices.values()) {
       if (quarter || device.run && this.now - device.readAt >= MINUTE) {
         this.gather(device.entry_id);
@@ -3240,9 +3244,14 @@ var RunCycleCard = class extends i4 {
     if (cheapest === void 0) {
       return { ...plan, problem: plan.problem ?? "prices", program, known };
     }
-    const picked = this.starts.get(device.entry_id);
+    const picked = this.picked(device.entry_id);
     const start = picked === void 0 ? cheapest : heldStart(picked, length, plan.range);
     return { ...plan, program, known, cheapest, start, cost: cost(start), costNow: cost(now) };
+  }
+  /** The start picked by hand, until its quarter has passed. Then the cheapest start counts again. */
+  picked(id) {
+    const picked = this.starts.get(id);
+    return picked !== void 0 && picked + SLOT > this.now ? picked : void 0;
   }
   /** The run's program or the guess of it, which has a question mark, if it has runs to know its length from. */
   programOf(device, run) {
