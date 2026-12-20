@@ -21,6 +21,8 @@ def read_prices(attributes: Mapping[str, Any]) -> dict[datetime, float]:
             start = row[time_key]
             if isinstance(start, str):
                 start = datetime.fromisoformat(start)
+            if not isinstance(start, datetime):
+                raise TypeError(f"a row's start is {type(start).__name__}, not a time")
             price = row[price_key]
             rows[start.astimezone(UTC)] = None if price is None else float(price)
         return _quarters(rows)

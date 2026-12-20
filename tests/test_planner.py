@@ -154,3 +154,10 @@ def test_the_other_price_format_with_a_gap() -> None:
     # Tomorrow's list is empty until its prices come.
     assert read_prices({"raw_today": today, "raw_tomorrow": None}) == {FIRST + n * SLOT: n for n in (0, 1, 4)}
     assert read_prices({}) == {}
+
+
+@pytest.mark.parametrize("start", [None, 1767225600])
+def test_a_row_whose_start_is_no_time_is_refused(start) -> None:
+    # Refused as the other unreadable lists are, and not with an error nobody catches.
+    with pytest.raises(TypeError):
+        read_prices({"prices_today": [{"time": start, "price": 0.1}]})
