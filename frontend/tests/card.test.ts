@@ -79,6 +79,41 @@ it("goes back to the cheapest start once a start picked by hand has passed", asy
     expect(picking.starts.size).toBe(0);
 });
 
+it("redraws for a device's power only while its run is open", async () => {
+    const run = {
+        start: iso(NOW - 30 * MINUTE),
+        program: "normal",
+        program_name: "Normal",
+        guessed: null,
+        cost: 0.08,
+        energy: 0.5,
+        curve: [],
+        end: null,
+        water: null,
+    };
+    const shown = ["sensor.washer_door"];
+    const { element } = await card([device("washer", { run, shown }), device("dryer", { run, shown: ["sensor.dryer_door"] })]);
+    const drawn = vi.spyOn(element as unknown as { update: (changed: unknown) => void }, "update");
+    const states = (changes: Record<string, string>) => {
+        element.hass = {
+            ...element.hass!,
+            states: {
+                ...element.hass!.states,
+                ...Object.fromEntries(Object.entries(changes).map(([id, state]) => [id, { state, attributes: {} }])),
+            },
+        } as unknown as HomeAssistant;
+    };
+    states({ "sensor.dryer_power": "900", "sensor.dryer_door": "closed" });
+    await settle(element);
+    expect(drawn).not.toHaveBeenCalled();
+    states({ "sensor.washer_power": "900" });
+    await settle(element);
+    expect(drawn).toHaveBeenCalledTimes(1);
+    states({ "sensor.washer_door": "closed" });
+    await settle(element);
+    expect(drawn).toHaveBeenCalledTimes(2);
+});
+
 it("shows each device's costs in its own currency", async () => {
     const { text } = await card([device("washer"), device("dryer", { currency: "CHF" })]);
     expect(text(".others .row-end small")).toEqual(["0.05 CHF, now 0.20"]);

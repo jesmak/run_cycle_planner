@@ -3122,11 +3122,13 @@ var RunCycleCard = class extends i4 {
     }
     const differs = (id = "") => before.states[id] !== this.hass.states[id];
     let drawn = false;
+    const open = this.isLine() ? void 0 : this.open()?.entry_id;
     for (const device of this.devices.values()) {
       if (FOLLOWED.some((key) => differs(device.entities[key]))) {
         this.gather(device.entry_id);
       }
-      drawn || (drawn = [...device.run ? [device.power] : [], ...device.shown, ...device.warnings].some(differs));
+      const told = device.run && device.entry_id === open ? [device.power, ...device.shown] : [];
+      drawn || (drawn = [...told, ...device.warnings].some(differs));
     }
     return drawn || changed.size > 1 || before.locale !== this.hass.locale || before.config !== this.hass.config;
   }

@@ -245,11 +245,14 @@ export class RunCycleCard extends LitElement {
         }
         const differs = (id = "") => before.states[id] !== this.hass!.states[id];
         let drawn = false;
+        // The power and the device's own entities are drawn only for the open device's run, and never on the line.
+        const open = this.isLine() ? undefined : this.open()?.entry_id;
         for (const device of this.devices.values()) {
             if (FOLLOWED.some((key) => differs(device.entities[key]))) {
                 this.gather(device.entry_id);
             }
-            drawn ||= [...(device.run ? [device.power] : []), ...device.shown, ...device.warnings].some(differs);
+            const told = device.run && device.entry_id === open ? [device.power, ...device.shown] : [];
+            drawn ||= [...told, ...device.warnings].some(differs);
         }
         return drawn || changed.size > 1 || before.locale !== this.hass.locale || before.config !== this.hass.config;
     }
