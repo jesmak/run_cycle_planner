@@ -3209,7 +3209,7 @@ var RunCycleCard = class extends i4 {
         void this.readHistory();
       }
     } catch {
-      this.namesAt = 0;
+      this.namesAt = Date.now() - READ_MS;
     }
   }
   async readHistory() {

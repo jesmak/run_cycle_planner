@@ -338,8 +338,9 @@ export class RunCycleCard extends LitElement {
                 void this.readHistory();
             }
         } catch {
-            // It is read again with the list of devices, which tells whether it is still there.
-            this.namesAt = 0;
+            // It is read again with the list of devices at the next tick, which tells whether it is still there. Not at
+            // every state change, while the failure lasts.
+            this.namesAt = Date.now() - READ_MS;
         }
     }
 

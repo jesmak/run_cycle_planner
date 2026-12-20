@@ -152,6 +152,33 @@ it("draws nothing new while a drag stays within the same step", async () => {
     expect(drawn).toHaveBeenCalledTimes(1);
 });
 
+it("tries a failed read again at the next tick, not at every state change", async () => {
+    const warned = device("washer", { warnings: ["binary_sensor.washer_warning"] });
+    const { element } = await card([warned]);
+    let asked = 0;
+    const failing = (states: Record<string, unknown>) =>
+        ({
+            ...element.hass!,
+            states,
+            callWS: ({ type }: Record<string, unknown>) => {
+                asked++;
+                return String(type).endsWith("/devices") ? Promise.resolve([warned]) : Promise.reject(new Error());
+            },
+        }) as unknown as HomeAssistant;
+    element.hass = failing({});
+    (element as unknown as { read: (id: string) => Promise<void> }).read("washer");
+    await settle(element);
+    asked = 0;
+    for (let change = 0; change < 5; change++) {
+        element.hass = failing({ "binary_sensor.washer_warning": { state: change % 2 ? "on" : "off", attributes: {} } });
+        await settle(element);
+    }
+    expect(asked).toBe(0);
+    vi.advanceTimersByTime(20_000);
+    await settle(element);
+    expect(asked).toBe(2);
+});
+
 it("shows each device's costs in its own currency", async () => {
     const { text } = await card([device("washer"), device("dryer", { currency: "CHF" })]);
     expect(text(".others .row-end small")).toEqual(["0.05 CHF, now 0.20"]);
