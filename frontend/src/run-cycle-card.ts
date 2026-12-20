@@ -878,7 +878,10 @@ export class RunCycleCard extends LitElement {
         const device = this.opened();
         if (device) {
             const held = heldStart(start, this.length(device), this.outlook(device).range);
-            this.starts = new Map(this.starts).set(device.entry_id, held);
+            // A move within the same five minutes draws nothing new.
+            if (this.starts.get(device.entry_id) !== held) {
+                this.starts = new Map(this.starts).set(device.entry_id, held);
+            }
         }
     }
 
@@ -941,7 +944,11 @@ export class RunCycleCard extends LitElement {
         }
         const by = (event.clientX - drag.x) * drag.scale;
         if (drag.part !== "start") {
-            this.drag = { ...drag, dragged: this.moved(drag.part, drag.range, by, drag.known, drag.length) };
+            const dragged = this.moved(drag.part, drag.range, by, drag.known, drag.length);
+            // A move within the same quarter draws nothing new.
+            if (dragged[0] !== drag.dragged?.[0] || dragged[1] !== drag.dragged?.[1]) {
+                this.drag = { ...drag, dragged };
+            }
         } else if (by) {
             this.setStart(drag.start + by);
         }

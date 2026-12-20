@@ -114,6 +114,44 @@ it("redraws for a device's power only while its run is open", async () => {
     expect(drawn).toHaveBeenCalledTimes(2);
 });
 
+it("draws nothing new while a drag stays within the same step", async () => {
+    const { element } = await card([device("washer")]);
+    type Dragging = {
+        setStart: (start: number) => void;
+        move: (event: { clientX: number }) => void;
+        drag?: Record<string, unknown>;
+        update: (changed: unknown) => void;
+    };
+    const dragging = element as unknown as Dragging;
+    const drawn = vi.spyOn(dragging, "update");
+    dragging.setStart(NOW + 60 * MINUTE);
+    await settle(element);
+    dragging.setStart(NOW + 61 * MINUTE);
+    await settle(element);
+    expect(drawn).toHaveBeenCalledTimes(1);
+    const range = [NOW, NOW + 8 * 60 * MINUTE];
+    dragging.drag = {
+        part: "to",
+        x: 0,
+        scale: MINUTE,
+        range,
+        start: NOW,
+        known: NOW + 8 * 60 * MINUTE,
+        length: 60 * MINUTE,
+        dragged: range,
+    };
+    await settle(element);
+    drawn.mockClear();
+    dragging.move({ clientX: -1 });
+    await settle(element);
+    dragging.move({ clientX: -2 });
+    await settle(element);
+    expect(drawn).not.toHaveBeenCalled();
+    dragging.move({ clientX: -30 });
+    await settle(element);
+    expect(drawn).toHaveBeenCalledTimes(1);
+});
+
 it("shows each device's costs in its own currency", async () => {
     const { text } = await card([device("washer"), device("dryer", { currency: "CHF" })]);
     expect(text(".others .row-end small")).toEqual(["0.05 CHF, now 0.20"]);

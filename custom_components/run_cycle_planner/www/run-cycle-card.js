@@ -2934,7 +2934,10 @@ var RunCycleCard = class extends i4 {
       }
       const by = (event.clientX - drag.x) * drag.scale;
       if (drag.part !== "start") {
-        this.drag = { ...drag, dragged: this.moved(drag.part, drag.range, by, drag.known, drag.length) };
+        const dragged = this.moved(drag.part, drag.range, by, drag.known, drag.length);
+        if (dragged[0] !== drag.dragged?.[0] || dragged[1] !== drag.dragged?.[1]) {
+          this.drag = { ...drag, dragged };
+        }
       } else if (by) {
         this.setStart(drag.start + by);
       }
@@ -3637,7 +3640,9 @@ var RunCycleCard = class extends i4 {
     const device = this.opened();
     if (device) {
       const held = heldStart(start, this.length(device), this.outlook(device).range);
-      this.starts = new Map(this.starts).set(device.entry_id, held);
+      if (this.starts.get(device.entry_id) !== held) {
+        this.starts = new Map(this.starts).set(device.entry_id, held);
+      }
     }
   }
   setRange(range) {
