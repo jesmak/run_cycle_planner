@@ -966,6 +966,9 @@ var en_default = {
     remove: "Remove the program",
     remove_hint: "The program's {count} runs stay in the list without a name",
     remove_hint_one: "The program's run stays in the list without a name",
+    remove_run: "Remove the run",
+    remove_run_hint: "A removed run can't be brought back. Its energy stays in the totals.",
+    remove_run_hint_last: "A removed run can't be brought back. Its program goes too, as it has no other runs.",
     cancel: "Cancel",
     run_count: "{count} runs",
     run_count_one: "1 run",
@@ -1094,6 +1097,9 @@ var fi_default = {
     remove: "Poista ohjelma",
     remove_hint: "Ohjelman {count} ajoa j\xE4\xE4v\xE4t luetteloon nime\xE4m\xE4tt\xF6min\xE4",
     remove_hint_one: "Ohjelman ajo j\xE4\xE4 luetteloon nime\xE4m\xE4tt\xF6m\xE4n\xE4",
+    remove_run: "Poista ajo",
+    remove_run_hint: "Poistettua ajoa ei voi palauttaa. Sen kulutus j\xE4\xE4 yhteism\xE4\xE4riin.",
+    remove_run_hint_last: "Poistettua ajoa ei voi palauttaa. My\xF6s ohjelma poistuu, koska sill\xE4 ei ole muita ajoja.",
     cancel: "Peruuta",
     run_count: "{count} ajoa",
     run_count_one: "1 ajo",
@@ -3921,12 +3927,18 @@ var RunCycleCard = class extends i4 {
       () => change({ ignored: !run.ignored }),
       { hint: this.text("history.ignore_hint") }
     )}
+                              ${this.removing === run.id ? A : this.askRemoval(run.id, this.text("history.remove_run"))}
                           </div>
+                          ${this.removing === run.id ? this.removal(
+      this.text("history.remove_run"),
+      this.removeRunHint(run, history),
+      () => this.change("remove_run", { run_id: run.id })
+    ) : A}
                       </div>` : A}
         </div>`;
   }
   programRows(history, device) {
-    return history.programs.map(({ id, name, runs }) => {
+    return history.programs.map(({ id, name, runs, ignored }) => {
       const open = this.edited === id;
       const curve = device?.programs.find((program) => program.id === id)?.curve ?? [];
       const count = runs === 1 ? this.text("history.run_count_one") : this.text("history.run_count", { count: String(runs) });
@@ -3940,24 +3952,38 @@ var RunCycleCard = class extends i4 {
                 </button>
                 ${open ? b2`<div class="edit">
                               ${this.nameForm(name, this.text("history.program_name"), (to) => this.change("rename_program", { program_id: id, name: to }))}
-                              ${this.error()} ${this.removal(id, runs)}
+                              ${this.error()}
+                              ${this.removing === id ? this.removal(
+        this.text("history.remove"),
+        this.removeProgramHint(runs + ignored),
+        () => this.change("remove_program", { program_id: id })
+      ) : b2`<div class="actions">${this.askRemoval(id, this.text("history.remove"))}</div>`}
                           </div>` : A}
             </div>`;
     });
   }
-  /** Removing a program takes two clicks, as its runs' names can't be brought back. Cancel is first, where a double click lands. */
-  removal(id, runs) {
-    const ask = (program) => () => {
-      this.removing = program;
+  removeProgramHint(runs) {
+    return runs === 1 ? this.text("history.remove_hint_one") : this.text("history.remove_hint", { count: String(runs) });
+  }
+  removeRunHint(run, history) {
+    const program = history.programs.find(({ id }) => id === run.program);
+    const last = program && program.runs + program.ignored === 1;
+    return this.text(last ? "history.remove_run_hint_last" : "history.remove_run_hint");
+  }
+  askRemoval(id, label) {
+    return this.action("mdi:delete-outline", label, () => {
+      this.removing = id;
+    });
+  }
+  /** Removing takes two clicks, as it can't be undone. Cancel is first, where a double click lands. */
+  removal(label, hint, remove) {
+    const cancel = () => {
+      this.removing = void 0;
     };
-    if (this.removing !== id) {
-      return b2`<div class="actions">${this.action("mdi:delete-outline", this.text("history.remove"), ask(id))}</div>`;
-    }
-    const left = runs === 1 ? this.text("history.remove_hint_one") : this.text("history.remove_hint", { count: String(runs) });
-    return b2`<div class="hint" role="status">${left}</div>
+    return b2`<div class="hint" role="status">${hint}</div>
             <div class="actions">
-                ${this.action("mdi:close", this.text("history.cancel"), ask())}
-                ${this.action("mdi:delete-outline", this.text("history.remove"), () => this.change("remove_program", { program_id: id }), { removes: true })}
+                ${this.action("mdi:close", this.text("history.cancel"), cancel)}
+                ${this.action("mdi:delete-outline", label, remove, { removes: true })}
             </div>`;
   }
   action(icon, label, act, { hint = "", removes = false } = {}) {

@@ -118,7 +118,15 @@ def plan() -> dict:
     pattern += [("Eco 50", 119, False), ("Quick 45", 143, False), ("Eco 50", 166, False), ("Eco 50", 191, False)]
     history = {
         "runs": runs(dishes, pattern),
-        "programs": [{"id": name, "name": name, "runs": sum(program == name for program, _, _ in pattern)} for name in dishes],
+        "programs": [
+            {
+                "id": name,
+                "name": name,
+                "runs": sum(program == name and not ignored for program, _, ignored in pattern),
+                "ignored": sum(program == name and ignored for program, _, ignored in pattern),
+            }
+            for name in dishes
+        ],
     }
     card = {"type": "custom:run-cycle-card"}
     planned = {**card, "devices": ["dishwasher", "washer", "dryer"]}

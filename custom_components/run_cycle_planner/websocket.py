@@ -17,7 +17,7 @@ from .controller import Controller
 @callback
 def async_register(hass: HomeAssistant) -> None:
     """Register the commands."""
-    for command in (ws_devices, ws_device, ws_runs, ws_change_run, ws_rename_program, ws_remove_program):
+    for command in (ws_devices, ws_device, ws_runs, ws_change_run, ws_remove_run, ws_rename_program, ws_remove_program):
         websocket_api.async_register_command(hass, command)
 
 
@@ -98,12 +98,12 @@ def _run_under_way(controller: Controller) -> dict[str, Any] | None:
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/runs", vol.Required("entry_id"): str})
 @callback
 def ws_runs(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Send a device's latest runs, the newest first, and all its programs with how many runs each has."""
+    """Send a device's latest runs, the newest first, and all its programs with how many runs each has, the ignored ones apart."""
     if controller := _controller(hass, connection, msg):
-        counts = Counter(run.program for run in controller.runs)
+        counts = Counter((run.program, run.ignored) for run in controller.runs)
         runs = [run.as_dict() | {"curve": [round(wh, 2) for wh in run.curve or []]} for run in reversed(controller.runs[-CURVES_KEPT:])]
         programs = [
-            {"id": program, "name": name, "runs": counts[program]}
+            {"id": program, "name": name, "runs": counts[program, False], "ignored": counts[program, True]}
             for program, name in controller.names.items()
             if program in controller.programs
         ]
@@ -136,6 +136,15 @@ def ws_change_run(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     """Give a run a program, or ignore it."""
     if controller := _controller(hass, connection, msg):
         _change(connection, msg, lambda: controller.change_run(msg["run_id"], msg))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/remove_run", vol.Required("entry_id"): str, vol.Required("run_id"): str})
+@websocket_api.require_admin
+@callback
+def ws_remove_run(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Remove a run."""
+    if controller := _controller(hass, connection, msg):
+        _change(connection, msg, lambda: controller.remove_run(msg["run_id"]))
 
 
 @websocket_api.websocket_command(

@@ -377,6 +377,16 @@ class Controller:
         self._save()
         self._changed()
 
+    @callback
+    def remove_run(self, run_id: str) -> None:
+        """Remove a run for good. The totals keep it, as its energy was used, and a program goes with its last run."""
+        if not any(run.id == run_id for run in self.runs):
+            raise ValueError("not_found")
+        self.runs = [run for run in self.runs if run.id != run_id]
+        self._learn()
+        self._save()
+        self._changed()
+
     def _add_program(self, name: str) -> str:
         program = uuid4().hex
         self.programs[program] = self._free_name(program, name)

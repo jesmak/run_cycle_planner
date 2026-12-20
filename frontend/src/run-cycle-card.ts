@@ -1324,7 +1324,15 @@ export class RunCycleCard extends LitElement {
                                   () => change({ ignored: !run.ignored }),
                                   { hint: this.text("history.ignore_hint") },
                               )}
+                              ${this.removing === run.id ? nothing : this.askRemoval(run.id, this.text("history.remove_run"))}
                           </div>
+                          ${
+                              this.removing === run.id
+                                  ? this.removal(this.text("history.remove_run"), this.removeRunHint(run, history), () =>
+                                        this.change("remove_run", { run_id: run.id }),
+                                    )
+                                  : nothing
+                          }
                       </div>`
                     : nothing
             }
@@ -1332,7 +1340,7 @@ export class RunCycleCard extends LitElement {
     }
 
     private programRows(history: History, device?: Device): TemplateResult[] {
-        return history.programs.map(({ id, name, runs }) => {
+        return history.programs.map(({ id, name, runs, ignored }) => {
             const open = this.edited === id;
             const curve = device?.programs.find((program) => program.id === id)?.curve ?? [];
             const count = runs === 1 ? this.text("history.run_count_one") : this.text("history.run_count", { count: String(runs) });
@@ -1348,7 +1356,14 @@ export class RunCycleCard extends LitElement {
                     open
                         ? html`<div class="edit">
                               ${this.nameForm(name, this.text("history.program_name"), (to) => this.change("rename_program", { program_id: id, name: to }))}
-                              ${this.error()} ${this.removal(id, runs)}
+                              ${this.error()}
+                              ${
+                                  this.removing === id
+                                      ? this.removal(this.text("history.remove"), this.removeProgramHint(runs + ignored), () =>
+                                            this.change("remove_program", { program_id: id }),
+                                        )
+                                      : html`<div class="actions">${this.askRemoval(id, this.text("history.remove"))}</div>`
+                              }
                           </div>`
                         : nothing
                 }
@@ -1356,19 +1371,31 @@ export class RunCycleCard extends LitElement {
         });
     }
 
-    /** Removing a program takes two clicks, as its runs' names can't be brought back. Cancel is first, where a double click lands. */
-    private removal(id: string, runs: number): TemplateResult {
-        const ask = (program?: string) => () => {
-            this.removing = program;
+    private removeProgramHint(runs: number): string {
+        return runs === 1 ? this.text("history.remove_hint_one") : this.text("history.remove_hint", { count: String(runs) });
+    }
+
+    private removeRunHint(run: Run, history: History): string {
+        const program = history.programs.find(({ id }) => id === run.program);
+        const last = program && program.runs + program.ignored === 1;
+        return this.text(last ? "history.remove_run_hint_last" : "history.remove_run_hint");
+    }
+
+    private askRemoval(id: string, label: string): TemplateResult {
+        return this.action("mdi:delete-outline", label, () => {
+            this.removing = id;
+        });
+    }
+
+    /** Removing takes two clicks, as it can't be undone. Cancel is first, where a double click lands. */
+    private removal(label: string, hint: string, remove: () => void): TemplateResult {
+        const cancel = () => {
+            this.removing = undefined;
         };
-        if (this.removing !== id) {
-            return html`<div class="actions">${this.action("mdi:delete-outline", this.text("history.remove"), ask(id))}</div>`;
-        }
-        const left = runs === 1 ? this.text("history.remove_hint_one") : this.text("history.remove_hint", { count: String(runs) });
-        return html`<div class="hint" role="status">${left}</div>
+        return html`<div class="hint" role="status">${hint}</div>
             <div class="actions">
-                ${this.action("mdi:close", this.text("history.cancel"), ask())}
-                ${this.action("mdi:delete-outline", this.text("history.remove"), () => this.change("remove_program", { program_id: id }), { removes: true })}
+                ${this.action("mdi:close", this.text("history.cancel"), cancel)}
+                ${this.action("mdi:delete-outline", label, remove, { removes: true })}
             </div>`;
     }
 

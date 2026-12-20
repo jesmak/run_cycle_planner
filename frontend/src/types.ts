@@ -65,7 +65,8 @@ export interface Run {
 
 export interface History {
     runs: Run[];
-    programs: { id: string; name: string; runs: number }[];
+    /** The ignored runs aren't in `runs`. */
+    programs: { id: string; name: string; runs: number; ignored: number }[];
 }
 
 export const LAYOUTS = ["full", "line"] as const;

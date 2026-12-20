@@ -230,6 +230,23 @@ async def test_a_removed_program_leaves_its_runs_unnamed(hass: HomeAssistant, de
         controller.remove_program(normal)
 
 
+async def test_a_removed_run_stays_in_the_totals_and_takes_its_last_program_along(hass: HomeAssistant, device: Device, setup) -> None:
+    entry = await setup()
+    await device.run()
+    await device.run()
+    controller = entry.runtime_data
+    first, second = controller.runs
+    controller.change_run(first.id, NAMED)
+    controller.change_run(second.id, {"program": first.program})
+    totals = dict(controller.totals)
+    controller.remove_run(second.id)
+    assert (controller.runs, controller.totals, list(controller.programs)) == ([first], totals, [first.program])
+    controller.remove_run(first.id)
+    assert (controller.runs, controller.programs, controller.chosen) == ([], {}, None)
+    with pytest.raises(ValueError, match="not_found"):
+        controller.remove_run(first.id)
+
+
 async def test_the_device_tells_its_program(hass: HomeAssistant, device: Device, setup) -> None:
     device.set("sensor.program", "cotton")
     device.set("sensor.temperature", "unknown")
@@ -377,10 +394,14 @@ async def test_the_card_reads_and_changes(hass: HomeAssistant, device: Device, s
         await _send("change_run", entry_id=entry.entry_id, run_id=runs[0]["id"], ignored=ignored)
         ignoring = (await _send("device", entry_id=entry.entry_id))["result"]
         assert (ignoring["runs_ignored"], ignoring["programs"] == []) == (ignored, ignored)
+        program = (await _send("runs", entry_id=entry.entry_id))["result"]["programs"][0]
+        assert (program["runs"], program["ignored"]) == ((0, 1) if ignored else (1, 0))
     answer = await _send("rename_program", entry_id=entry.entry_id, program_id=data["program"], name=" ")
     assert answer["error"]["code"] == "no_name"
     assert (await _send("remove_program", entry_id=entry.entry_id, program_id=data["program"]))["success"]
     assert (await _send("device", entry_id=entry.entry_id))["result"]["programs"] == []
+    assert (await _send("remove_run", entry_id=entry.entry_id, run_id=runs[0]["id"]))["success"]
+    assert (await _send("runs", entry_id=entry.entry_id))["result"] == {"runs": [], "programs": []}
     assert (await _send("device", entry_id="nothing"))["error"]["code"] == "not_found"
 
 
@@ -398,6 +419,7 @@ async def test_only_an_admin_changes_runs_and_programs(hass: HomeAssistant, devi
     runs = (await _send("runs"))["result"]["runs"]
     for command, data in (
         ("change_run", {"run_id": runs[0]["id"], "new_program": "Normal"}),
+        ("remove_run", {"run_id": runs[0]["id"]}),
         ("rename_program", {"program_id": "any", "name": "Eco"}),
         ("remove_program", {"program_id": "any"}),
     ):
