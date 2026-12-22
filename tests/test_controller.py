@@ -1,6 +1,6 @@
 """A device followed in Home Assistant: its entities, its programs and what the card changes."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -9,7 +9,8 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from custom_components.run_cycle_planner.const import DOMAIN
+from custom_components.run_cycle_planner.const import CURVES_KEPT, DOMAIN
+from custom_components.run_cycle_planner.runs import Run
 
 from .conftest import Device, price_list
 
@@ -427,6 +428,39 @@ async def test_the_card_reads_and_changes(hass: HomeAssistant, device: Device, s
     assert (await _send("remove_run", entry_id=entry.entry_id, run_id=runs[0]["id"]))["success"]
     assert (await _send("runs", entry_id=entry.entry_id))["result"] == {"runs": [], "programs": []}
     assert (await _send("device", entry_id="nothing"))["error"]["code"] == "not_found"
+
+
+async def test_the_calendar_has_every_run_of_every_device(hass: HomeAssistant, device: Device, setup, hass_ws_client) -> None:
+    entry = await setup(planning=False)
+    controller = entry.runtime_data
+    start = datetime(2025, 1, 1, 12, tzinfo=UTC)
+    controller.programs["eco"] = "Eco 50"
+    controller.runs = [
+        Run(str(day), start + timedelta(days=day), start + timedelta(days=day, hours=1), 1.0, 0.1, "eco" if day else None, curve=[1.0])
+        for day in range(CURVES_KEPT + 1)
+    ]
+    client = await hass_ws_client(hass)
+
+    async def _send(command: str, **data: Any) -> dict[str, Any]:
+        await client.send_json_auto_id({"type": f"{DOMAIN}/{command}", **data})
+        return (await client.receive_json())["result"]
+
+    # A device that isn't planned is in the calendar only.
+    assert await _send("devices") == []
+    assert [found["name"] for found in await _send("devices", unplanned=True)] == ["Dishwasher"]
+    calendar = await _send("calendar", entry_id=entry.entry_id)
+    assert (calendar["currency"], calendar["run_count"]) == (hass.config.currency, "sensor.dishwasher_run_count")
+    assert len(calendar["runs"]) == CURVES_KEPT + 1
+    assert calendar["runs"][0] == {
+        "id": "0",
+        "start": "2025-01-01T12:00:00+00:00",
+        "end": "2025-01-01T13:00:00+00:00",
+        "energy": 1.0,
+        "cost": 0.1,
+        "program": None,
+        "water": None,
+    }
+    assert calendar["runs"][1]["program"] == "Eco 50"
 
 
 async def test_only_an_admin_changes_runs_and_programs(hass: HomeAssistant, device: Device, setup, hass_ws_client) -> None:

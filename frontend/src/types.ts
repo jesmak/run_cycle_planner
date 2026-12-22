@@ -1,4 +1,5 @@
 /** What the integration hands over, and the card's configuration. */
+import type { Period } from "./calendar";
 import { wholeRows } from "./list-size";
 
 export interface DeviceName {
@@ -69,6 +70,25 @@ export interface History {
     programs: { id: string; name: string; runs: number; ignored: number }[];
 }
 
+/** A run in the calendar. The cost is in the currency and the water in litres. */
+export interface CalendarRun {
+    id: string;
+    start: string;
+    end: string;
+    energy: number;
+    cost: number | null;
+    /** The program's name. */
+    program: string | null;
+    water: number | null;
+}
+
+export interface CalendarData {
+    currency: string;
+    /** The sensor that changes when a run is recorded. */
+    run_count: string | null;
+    runs: CalendarRun[];
+}
+
 export const LAYOUTS = ["full", "line"] as const;
 export type Layout = (typeof LAYOUTS)[number];
 /** A line's height, one row. */
@@ -137,4 +157,28 @@ export function cardHeight(config: RunCycleCardConfig, devices: number): number 
     const chart = (config.chart_rows ?? DEFAULT_CHART_ROWS) * ROW_STEP - GAP;
     const chooser = selector === "list" ? GAP + listHeight(config, devices) : selector === "segments" ? GAP + SEGMENTS : 0;
     return wholeRows(EDGES + HEADER + PILLS + ADVICE + chart + SLIDER + 4 * GAP + chooser);
+}
+
+export const CALENDAR_ROWS = [4, 5, 6];
+export const DEFAULT_CALENDAR_ROWS = 4;
+
+export interface RunCalendarCardConfig {
+    type: string;
+    /** The devices shown, by their config entries. All by default. */
+    devices?: string[];
+    /** The period the card opens with. */
+    period?: Period;
+    /** The calendar's least height. It has what the card's whole rows and the tiles leave, too. */
+    calendar_rows?: number;
+    [key: string]: unknown;
+}
+
+const TITLE = 32;
+/** A tile of the calendar card, which has a line under its value. On a narrow card they are on two lines. */
+export const CALENDAR_TILE = 68;
+
+/** The calendar card's height. The row of devices fits in what the whole rows leave over. */
+export function calendarHeight(config: RunCalendarCardConfig): number {
+    const calendar = (config.calendar_rows ?? DEFAULT_CALENDAR_ROWS) * ROW_STEP - GAP;
+    return wholeRows(EDGES + TITLE + PILLS + calendar + 2 * CALENDAR_TILE + 8 + 3 * GAP);
 }

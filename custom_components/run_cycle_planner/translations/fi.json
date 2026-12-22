@@ -19,7 +19,7 @@
           "threshold": "Laite on käynnissä, kun sen teho on vähintään tämän. Valitse arvo, joka on suurempi kuin laitteen kulutus lepotilassa tai valmistumisen jälkeen.",
           "end_delay": "Ajo on päättynyt, kun teho on pysynyt näin kauan vähimmäistehon alla. Valitse aika, joka on pidempi kuin ajon aikaiset tauot.",
           "shortest_run": "Tätä lyhyempää käyntiä ei lasketa ajoksi",
-          "planning": "Poista valinta, jos haluat vain seurata laitetta. Silloin se ei näy kortilla."
+          "planning": "Poista valinta, jos haluat vain seurata laitetta. Silloin se näkyy vain ajokalenterissa."
         },
         "sections": {
           "own_status": {
@@ -67,7 +67,7 @@
       "unreadable_prices": "Anturin tulevia hintoja ei osata lukea"
     },
     "create_entry": {
-      "default": "Laite lisättiin, ja sen aiemmat ajot haettiin Home Assistantin historiasta. Ajoituskortin resurssi on nyt lisätty. Päivitä selain, jotta kortti on käytettävissä ja näkyy korttivalitsimessa."
+      "default": "Laite lisättiin, ja sen aiemmat ajot haettiin Home Assistantin historiasta. Korttien resurssi on nyt lisätty. Päivitä selain, jotta kortit ovat käytettävissä ja näkyvät korttivalitsimessa."
     }
   },
   "options": {
@@ -95,7 +95,7 @@
           "threshold": "Laite on käynnissä, kun sen teho on vähintään tämän. Valitse arvo, joka on suurempi kuin laitteen kulutus lepotilassa tai valmistumisen jälkeen.",
           "end_delay": "Ajo on päättynyt, kun teho on pysynyt näin kauan vähimmäistehon alla. Valitse aika, joka on pidempi kuin ajon aikaiset tauot.",
           "shortest_run": "Tätä lyhyempää käyntiä ei lasketa ajoksi",
-          "planning": "Poista valinta, jos haluat vain seurata laitetta. Silloin se ei näy kortilla."
+          "planning": "Poista valinta, jos haluat vain seurata laitetta. Silloin se näkyy vain ajokalenterissa."
         },
         "sections": {
           "own_status": {

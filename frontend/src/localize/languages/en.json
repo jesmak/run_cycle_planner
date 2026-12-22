@@ -100,6 +100,21 @@
         "failed": "The change could not be saved",
         "unavailable": "The runs and the programs are not available right now"
     },
+    "calendar": {
+        "name": "Run calendar card",
+        "description": "A device's runs by the week, the month and the year",
+        "previous": "Previous",
+        "next": "Next",
+        "runs": "Runs",
+        "length": "Duration",
+        "program": "Program",
+        "water": "Water",
+        "per_run": "{value}/run",
+        "per_day": "{value}/day",
+        "per_week": "{value}/week",
+        "total": "{amounts} in total",
+        "earlier": "and {count} earlier"
+    },
     "unit": {
         "hour": "h",
         "minute": "min",
@@ -121,6 +136,11 @@
         "selector_menu": "Menu in the title",
         "list_rows": "Greatest height of the list, in rows",
         "list_rows_helper": "Rows mean the rows of a sections view. A list longer than this scrolls. Left empty, the list shows every device.",
+        "period": "Period shown first",
+        "period_week": "Week",
+        "period_month": "Month",
+        "period_year": "Year",
+        "calendar_rows": "Height of the calendar, in rows",
         "chart_rows": "Height of the chart, in rows",
         "price_low": "Cheap below",
         "price_high": "Expensive from",

@@ -4,6 +4,123 @@ import { lookDialog, lookHeader, lookLine, lookMessage, lookPills, lookPlot, loo
 import { sideScrollStyles } from "./side-scroll";
 import { ADVICE, GAP, PILLS, SLIDER } from "./types";
 
+/** The card itself, its buttons and its tiles, the same on both cards. */
+export const baseStyles = css`
+    :host {
+        display: block;
+        --run-ground: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+        --run-hover: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+        --run-outline: color-mix(in srgb, var(--secondary-text-color) 35%, transparent);
+        --run-info: var(--info-color, #039be5);
+        --run-warning: var(--warning-color, #ffa600);
+    }
+    ha-card {
+        display: flex;
+        flex-direction: column;
+        gap: ${GAP}px;
+        box-sizing: border-box;
+        padding: 16px;
+        transition: none;
+    }
+    ha-card.narrow {
+        padding: 12px;
+        --look-pad: 12px;
+    }
+    ha-card > * {
+        flex: none;
+    }
+
+    button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
+    }
+    button:focus-visible,
+    input:focus-visible,
+    [role="slider"]:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 1px;
+    }
+    ha-icon {
+        display: flex;
+    }
+
+    .icon-button {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+    }
+    /* The icon ends where the parts under it do. */
+    .look-header .icon-button {
+        margin-inline-end: -6px;
+    }
+    .look-header .icon-button:not(:last-child) {
+        margin-inline-end: 0;
+    }
+    .look-header .icon-button.close {
+        width: 40px;
+        height: 40px;
+        margin-inline-end: -10px;
+    }
+
+    .tile {
+        box-sizing: border-box;
+        min-width: 0;
+        padding: 8px 10px;
+        border-radius: 12px;
+        background: var(--run-ground);
+        text-align: start;
+        overflow: hidden;
+    }
+    .tile small,
+    .tile b {
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .tile small {
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--secondary-text-color);
+    }
+    .tile b {
+        font-size: 24px;
+        line-height: 30px;
+        font-weight: 400;
+    }
+    .tile i {
+        font-style: normal;
+        font-size: 13px;
+        color: var(--secondary-text-color);
+    }
+    .narrow .tile {
+        padding-inline: 8px;
+    }
+    .narrow .tile b {
+        font-size: 20px;
+    }
+    .narrow .tile i {
+        font-size: 12px;
+    }
+
+    @media (hover: hover) {
+        .icon-button:hover {
+            color: var(--primary-text-color);
+            background: var(--run-hover);
+        }
+    }
+`;
+
 export const cardStyles = [
     lookHeader,
     lookScroll,
@@ -14,31 +131,8 @@ export const cardStyles = [
     lookDialog,
     lookLine,
     sideScrollStyles,
+    baseStyles,
     css`
-        :host {
-            display: block;
-            --run-ground: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
-            --run-hover: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
-            --run-outline: color-mix(in srgb, var(--secondary-text-color) 35%, transparent);
-            --run-info: var(--info-color, #039be5);
-            --run-warning: var(--warning-color, #ffa600);
-        }
-        ha-card {
-            display: flex;
-            flex-direction: column;
-            gap: ${GAP}px;
-            box-sizing: border-box;
-            padding: 16px;
-            transition: none;
-        }
-        ha-card.narrow {
-            padding: 12px;
-            --look-pad: 12px;
-        }
-        ha-card > * {
-            flex: none;
-        }
-
         /* The line */
         ha-card.line {
             padding: 0;
@@ -84,24 +178,6 @@ export const cardStyles = [
             --ha-card-box-shadow: none;
             background: none;
         }
-        button {
-            font: inherit;
-            color: inherit;
-            background: none;
-            border: 0;
-            padding: 0;
-            cursor: pointer;
-        }
-        button:focus-visible,
-        input:focus-visible,
-        [role="slider"]:focus-visible {
-            outline: 2px solid var(--primary-color);
-            outline-offset: 1px;
-        }
-        ha-icon {
-            display: flex;
-        }
-
         /* The header. In the menu's layout a button covers its texts. */
         .head {
             position: relative;
@@ -129,30 +205,6 @@ export const cardStyles = [
         .look-sub .opens {
             --mdc-icon-size: 16px;
         }
-        .icon-button {
-            flex: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            color: var(--secondary-text-color);
-            --mdc-icon-size: 20px;
-        }
-        /* The icon ends where the parts under it do. */
-        .look-header .icon-button {
-            margin-inline-end: -6px;
-        }
-        .look-header .icon-button:not(:last-child) {
-            margin-inline-end: 0;
-        }
-        .look-header .icon-button.close {
-            width: 40px;
-            height: 40px;
-            margin-inline-end: -10px;
-        }
-
         /* Over the button that covers the header in the menu's layout. */
         .icon-button.warning {
             position: relative;
@@ -246,46 +298,6 @@ export const cardStyles = [
             grid-auto-columns: minmax(0, 1fr);
             gap: 8px;
             height: 62px;
-        }
-        .tile {
-            box-sizing: border-box;
-            min-width: 0;
-            padding: 8px 10px;
-            border-radius: 12px;
-            background: var(--run-ground);
-            text-align: start;
-            overflow: hidden;
-        }
-        .tile small,
-        .tile b {
-            display: block;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .tile small {
-            font-size: 12px;
-            line-height: 16px;
-            color: var(--secondary-text-color);
-        }
-        .tile b {
-            font-size: 24px;
-            line-height: 30px;
-            font-weight: 400;
-        }
-        .tile i {
-            font-style: normal;
-            font-size: 13px;
-            color: var(--secondary-text-color);
-        }
-        .narrow .tile {
-            padding-inline: 8px;
-        }
-        .narrow .tile b {
-            font-size: 20px;
-        }
-        .narrow .tile i {
-            font-size: 12px;
         }
         button.tile {
             padding: 7px 9px;
@@ -685,10 +697,7 @@ export const cardStyles = [
         }
 
         @media (hover: hover) {
-            .icon-button:hover {
-                color: var(--primary-text-color);
-                background: var(--run-hover);
-            }
+            .icon-button.warning:hover,
             .cover:hover ~ * .opens,
             .tabs button:not(.on):hover {
                 color: var(--primary-text-color);

@@ -27,7 +27,8 @@ A device needs only a power sensor, such as a smart plug's. One that tells Home 
 or which program it has, can be followed by that instead. The price is optional too, and without it the runs are still
 recorded.
 
-A dashboard card, the [Run cycle card](#run-cycle-card), comes with the integration.
+Two dashboard cards come with the integration. The [Run cycle card](#run-cycle-card) tells when to start a device, and the
+[Run calendar card](#run-calendar-card) shows the runs that have been.
 
 ## Installation
 
@@ -37,7 +38,7 @@ A dashboard card, the [Run cycle card](#run-cycle-card), comes with the integrat
 2. Open Run cycle planner in the Marketplace and choose Install
 3. Restart Home Assistant
 4. In Settings, open Devices & services, add an integration and choose Run cycle planner
-5. Refresh your browser to make the run cycle card usable and visible in the card picker
+5. Refresh your browser to make the cards usable and visible in the card picker
 
 ### Manual
 
@@ -45,7 +46,7 @@ A dashboard card, the [Run cycle card](#run-cycle-card), comes with the integrat
    `config/custom_components` folder of your Home Assistant installation
 2. Restart Home Assistant
 3. In Settings, open Devices & services, add an integration and choose Run cycle planner
-4. Refresh your browser to make the run cycle card usable and visible in the card picker
+4. Refresh your browser to make the cards usable and visible in the card picker
 
 ## Settings
 
@@ -64,7 +65,7 @@ there are usually runs to name right away.
 | Minimum power of a run  | watts   | The device is running when it draws at least this much                                                                                                    | 10       |
 | Pause that ends a run   | minutes | A run is over when the power has stayed below the minimum for this long. The run ends where the pause began                                               | 5        |
 | Shortest run            | minutes | Anything shorter is not counted as a run                                                                                                                  | 2        |
-| Find the cheapest start | boolean | Off for a device that you only want to follow. It then has no programs, isn't on the card and keeps its runs without their curves                         | on       |
+| Find the cheapest start | boolean | Off for a device that you only want to follow. It then has no programs, is only on the calendar card and keeps its runs without their curves              | on       |
 | Whether it is running   | entity  | Used instead of the minimum power, for a device that has such an entity                                                                                   |          |
 | States when it runs     | list    | The entity's states that mean running. Empty for a binary sensor whose on means running                                                                   |          |
 | The device's program    | entity  | One or more entities whose states together tell the program, such as the program and the temperature. Without them you name the runs yourself on the card |          |
@@ -234,6 +235,40 @@ whatever the devices are doing.
 The limits are per kilowatt-hour in the unit the card shows, such as cents. They are drawn on the chart as dashed lines.
 Without them the colors go from green to red between the cheapest and the most expensive known price.
 
+## Run calendar card
+
+<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-calendar-month-light.png#gh-light-mode-only" width="400" alt="The washing machine's February as a calendar with a dot for each run, a popup with one run's program, duration, energy, cost and water, and the month's totals below">
+<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-calendar-month-dark.png#gh-dark-mode-only" width="400" alt="The washing machine's February as a calendar with a dot for each run, a popup with one run's program, duration, energy, cost and water, and the month's totals below">
+<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-calendar-year-light.png#gh-light-mode-only" width="400" alt="The washing machine's year with a square for each day, stronger in color the more runs it had, a popup listing one day's four runs, and the year's totals below">
+<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-calendar-year-dark.png#gh-dark-mode-only" width="400" alt="The washing machine's year with a square for each day, stronger in color the more runs it had, a popup listing one day's four runs, and the year's totals below">
+
+The card shows every recorded run of one device at a time, for a week, a month or a year. It has all of the integration's
+devices, those that are only followed too.
+
+- In a week, each run is at its time of day and as long as it lasted. One that went past midnight continues on the next day
+- In a month, each run is a dot on the day it started. A day with more than twelve runs has their number instead
+- In a year, each day is a square, stronger in color the more runs it had
+
+Pointing at a run tells its times, program, duration, energy, cost and water, as far as they are known. In a year it tells
+the day's runs. A press keeps the popup open until you press elsewhere. The arrows in the title go to the periods before,
+as far back as there are runs.
+
+The tiles count the runs that started in the period, with their duration, energy, cost and water, and the average of each.
+Ignored runs are included, and removed ones aren't. The cost is there for a device with a price, and the water for one
+with a water meter.
+
+### Calendar card options
+
+The card has a visual editor. Add **Run calendar card** from the card picker. The card's height comes from `calendar_rows`
+alone, and the layout tab doesn't change it.
+
+| Name            | Type   | Description                                                                     | Default  |
+| --------------- | ------ | ------------------------------------------------------------------------------- | -------- |
+| `type`          | string | `custom:run-calendar-card`                                                      | required |
+| `devices`       | list   | The devices to show, as the ids of their entries. The editor lists them by name | all      |
+| `period`        | string | The period the card opens with, `week`, `month` or `year`                       | `month`  |
+| `calendar_rows` | number | The height of the calendar, in rows of a sections view, from 4 to 6             | `4`      |
+
 ## Examples
 
 A notice when a run is over:
@@ -297,7 +332,7 @@ The integration's texts are in `custom_components/run_cycle_planner/translations
 its language code, such as `en.json` and `fi.json`. To add a language, copy `en.json` to the new language's code and
 translate the values.
 
-The card's texts are in `frontend/src/localize/languages/`, in the same way. The card finds a new file by itself and uses
+The cards' texts are in `frontend/src/localize/languages/`, in the same way. The cards find a new file by themselves and use
 it when Home Assistant is set to that language. A text left out falls back to English. A file may name a region, such as
 `pt-br.json`. It is used for `pt-BR`, falling back to a file for the language alone (`pt.json`), and then to English.
 

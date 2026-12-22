@@ -100,6 +100,21 @@
         "failed": "Muutosta ei voitu tallentaa",
         "unavailable": "Ajot ja ohjelmat eivät ole juuri nyt saatavilla"
     },
+    "calendar": {
+        "name": "Ajokalenteri",
+        "description": "Laitteen ajot viikon, kuukauden ja vuoden ajalta",
+        "previous": "Edellinen",
+        "next": "Seuraava",
+        "runs": "Ajoja",
+        "length": "Kesto",
+        "program": "Ohjelma",
+        "water": "Vesi",
+        "per_run": "{value}/ajo",
+        "per_day": "{value}/pv",
+        "per_week": "{value}/vk",
+        "total": "Yhteensä {amounts}",
+        "earlier": "ja {count} aiempaa"
+    },
     "unit": {
         "hour": "t",
         "minute": "min",
@@ -121,6 +136,11 @@
         "selector_menu": "Valikko otsikossa",
         "list_rows": "Listan suurin korkeus riveinä",
         "list_rows_helper": "Riveillä tarkoitetaan osiot-näkymän rivejä. Tätä pidempi lista vierii. Tyhjäksi jätettynä lista näyttää kaikki laitteet.",
+        "period": "Ensin näytettävä jakso",
+        "period_week": "Viikko",
+        "period_month": "Kuukausi",
+        "period_year": "Vuosi",
+        "calendar_rows": "Kalenterin korkeus riveinä",
         "chart_rows": "Kaavion korkeus riveinä",
         "price_low": "Halpa alle",
         "price_high": "Kallis alkaen",

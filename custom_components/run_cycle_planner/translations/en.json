@@ -19,7 +19,7 @@
           "threshold": "The device is running when it draws at least this much. Choose a value above what it draws when idle or after a finished run.",
           "end_delay": "A run is over when the power has stayed below the minimum for this long. Choose a time longer than the pauses within a run.",
           "shortest_run": "Anything shorter than this is not counted as a run",
-          "planning": "Turn this off for a device that you only want to follow. It is then left out of the card."
+          "planning": "Turn this off for a device that you only want to follow. It is then only on the calendar card."
         },
         "sections": {
           "own_status": {
@@ -67,7 +67,7 @@
       "unreadable_prices": "The sensor's coming prices can't be read"
     },
     "create_entry": {
-      "default": "The device was added, with the runs found in Home Assistant's history. The run cycle card's resource has now been added. Refresh your browser to make the card usable and visible in the card picker."
+      "default": "The device was added, with the runs found in Home Assistant's history. The cards' resource has now been added. Refresh your browser to make the cards usable and visible in the card picker."
     }
   },
   "options": {
@@ -95,7 +95,7 @@
           "threshold": "The device is running when it draws at least this much. Choose a value above what it draws when idle or after a finished run.",
           "end_delay": "A run is over when the power has stayed below the minimum for this long. Choose a time longer than the pauses within a run.",
           "shortest_run": "Anything shorter than this is not counted as a run",
-          "planning": "Turn this off for a device that you only want to follow. It is then left out of the card."
+          "planning": "Turn this off for a device that you only want to follow. It is then only on the calendar card."
         },
         "sections": {
           "own_status": {

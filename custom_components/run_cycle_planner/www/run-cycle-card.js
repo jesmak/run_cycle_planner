@@ -1,4 +1,4 @@
-/*! run-cycle-card 1.0.0 | MIT License */
+/*! run-cycle-card 1.1.0 | MIT License */
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __decorateClass = (decorators, target, key, kind) => {
@@ -634,30 +634,30 @@ function cheapestStart(curve, [from, to], prices) {
   }
   return best?.start;
 }
-function planRange(length, now, known, defaults, own) {
+function planRange(length, now, known2, defaults, own) {
   const fits = ([from, to]) => to - from >= length;
-  const all = [now, known];
-  if (own && Math.min(own[1], known) > now) {
-    const range2 = [Math.max(own[0], now), Math.min(own[1], known)];
+  const all = [now, known2];
+  if (own && Math.min(own[1], known2) > now) {
+    const range2 = [Math.max(own[0], now), Math.min(own[1], known2)];
     const [from, to] = range2;
     const later = [from, from + length];
     const earlier = [to - length, to];
-    return fits(range2) ? { range: range2 } : { range: range2, problem: "short", stretch: later[1] <= known ? later : earlier[0] >= now ? earlier : void 0 };
+    return fits(range2) ? { range: range2 } : { range: range2, problem: "short", stretch: later[1] <= known2 ? later : earlier[0] >= now ? earlier : void 0 };
   }
   const [first, second] = defaults.filter(([, to]) => to > now);
   if (!first) {
     return fits(all) ? { range: all } : { range: all, problem: "prices" };
   }
-  const range = [Math.max(first[0], now), Math.min(first[1], known)];
+  const range = [Math.max(first[0], now), Math.min(first[1], known2)];
   if (fits(range)) {
     return { range };
   }
-  if (first[1] > known) {
+  if (first[1] > known2) {
     return { range: all, problem: "prices", all: fits(all) ? all : void 0 };
   }
-  const next = second && [second[0], Math.min(second[1], known)];
+  const next = second && [second[0], Math.min(second[1], known2)];
   const stretch = [range[0], range[0] + length];
-  return { range, problem: "short", next: next && fits(next) ? next : void 0, stretch: stretch[1] <= known ? stretch : void 0 };
+  return { range, problem: "short", next: next && fits(next) ? next : void 0, stretch: stretch[1] <= known2 ? stretch : void 0 };
 }
 function heldStart(start, length, [from, to]) {
   return clamp(Math.round(start / STEP) * STEP, from, Math.max(from, to - length));
@@ -668,7 +668,7 @@ function fitted(curve, minutes) {
 function binned(curve, size) {
   return Array.from({ length: Math.ceil(curve.length / size) }, (_2, index) => {
     const part = curve.slice(index * size, (index + 1) * size);
-    return part.reduce((sum, energy) => sum + energy, 0) / part.length;
+    return part.reduce((sum2, energy) => sum2 + energy, 0) / part.length;
   });
 }
 function priceColor(price, { low, high, least, most }) {
@@ -825,56 +825,6 @@ function smallCurve(curve) {
     </svg>`;
 }
 
-// src/const.ts
-var CARD_VERSION = "1.0.0";
-var DOMAIN = "run_cycle_planner";
-
-// src/editor-parts.ts
-function helperOf(text, name, title = "") {
-  const key = `editor.${name}_helper`;
-  const helper = text(key);
-  return helper === key ? void 0 : helper.replace("{title}", () => title);
-}
-function dropdown(name, values, text) {
-  return {
-    name,
-    required: true,
-    selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } }
-  };
-}
-function layoutField(layouts, text) {
-  return dropdown("layout", layouts, text);
-}
-function listRowsField(held) {
-  return held ? [] : [{ name: "list_rows", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } }];
-}
-var TYPING_MS = 350;
-function typedOnly(after, before, texts) {
-  const a3 = after ?? {};
-  const b3 = before ?? {};
-  const changed = [.../* @__PURE__ */ new Set([...Object.keys(a3), ...Object.keys(b3)])].filter((key) => JSON.stringify(a3[key]) !== JSON.stringify(b3[key]));
-  return changed.length > 0 && changed.every((key) => texts.includes(key));
-}
-var Typing = class {
-  constructor(host, send) {
-    this.send = send;
-    host.addEventListener("focusout", () => {
-      if (this.pending !== void 0) this.now();
-    });
-  }
-  /** A change made: a typed one waits, any other goes now. */
-  changed(typed) {
-    window.clearTimeout(this.pending);
-    if (typed) this.pending = window.setTimeout(() => this.now(), TYPING_MS);
-    else this.now();
-  }
-  now() {
-    window.clearTimeout(this.pending);
-    this.pending = void 0;
-    this.send();
-  }
-};
-
 // src/localize/languages/en.json
 var en_default = {
   common: {
@@ -978,6 +928,21 @@ var en_default = {
     failed: "The change could not be saved",
     unavailable: "The runs and the programs are not available right now"
   },
+  calendar: {
+    name: "Run calendar card",
+    description: "A device's runs by the week, the month and the year",
+    previous: "Previous",
+    next: "Next",
+    runs: "Runs",
+    length: "Duration",
+    program: "Program",
+    water: "Water",
+    per_run: "{value}/run",
+    per_day: "{value}/day",
+    per_week: "{value}/week",
+    total: "{amounts} in total",
+    earlier: "and {count} earlier"
+  },
   unit: {
     hour: "h",
     minute: "min",
@@ -999,6 +964,11 @@ var en_default = {
     selector_menu: "Menu in the title",
     list_rows: "Greatest height of the list, in rows",
     list_rows_helper: "Rows mean the rows of a sections view. A list longer than this scrolls. Left empty, the list shows every device.",
+    period: "Period shown first",
+    period_week: "Week",
+    period_month: "Month",
+    period_year: "Year",
+    calendar_rows: "Height of the calendar, in rows",
     chart_rows: "Height of the chart, in rows",
     price_low: "Cheap below",
     price_high: "Expensive from",
@@ -1109,6 +1079,21 @@ var fi_default = {
     failed: "Muutosta ei voitu tallentaa",
     unavailable: "Ajot ja ohjelmat eiv\xE4t ole juuri nyt saatavilla"
   },
+  calendar: {
+    name: "Ajokalenteri",
+    description: "Laitteen ajot viikon, kuukauden ja vuoden ajalta",
+    previous: "Edellinen",
+    next: "Seuraava",
+    runs: "Ajoja",
+    length: "Kesto",
+    program: "Ohjelma",
+    water: "Vesi",
+    per_run: "{value}/ajo",
+    per_day: "{value}/pv",
+    per_week: "{value}/vk",
+    total: "Yhteens\xE4 {amounts}",
+    earlier: "ja {count} aiempaa"
+  },
   unit: {
     hour: "t",
     minute: "min",
@@ -1130,6 +1115,11 @@ var fi_default = {
     selector_menu: "Valikko otsikossa",
     list_rows: "Listan suurin korkeus rivein\xE4",
     list_rows_helper: "Riveill\xE4 tarkoitetaan osiot-n\xE4kym\xE4n rivej\xE4. T\xE4t\xE4 pidempi lista vierii. Tyhj\xE4ksi j\xE4tettyn\xE4 lista n\xE4ytt\xE4\xE4 kaikki laitteet.",
+    period: "Ensin n\xE4ytett\xE4v\xE4 jakso",
+    period_week: "Viikko",
+    period_month: "Kuukausi",
+    period_year: "Vuosi",
+    calendar_rows: "Kalenterin korkeus rivein\xE4",
     chart_rows: "Kaavion korkeus rivein\xE4",
     price_low: "Halpa alle",
     price_high: "Kallis alkaen",
@@ -1169,170 +1159,6 @@ function read(table, key) {
 }
 function browserLanguage() {
   return document.documentElement.lang || navigator.language || "en";
-}
-
-// src/list-size.ts
-var ROW_PX = 56;
-var ROW_GAP_PX = 8;
-function rowsHeight(rows) {
-  return rows * (ROW_PX + ROW_GAP_PX) - ROW_GAP_PX;
-}
-function rowsOf(height) {
-  return Math.max(1, Math.ceil((height + ROW_GAP_PX) / (ROW_PX + ROW_GAP_PX)));
-}
-function validListRows(config) {
-  const rows = config.list_rows;
-  return rows === void 0 || rows === null || Number.isInteger(rows) && rows >= 1;
-}
-function wholeRows(height) {
-  return rowsHeight(rowsOf(height));
-}
-
-// src/types.ts
-var LAYOUTS = ["full", "line"];
-var LINE = 56;
-var SELECTORS = ["list", "segments", "menu"];
-var MAX_SEGMENTS = 8;
-var CHART_ROWS = [1, 2, 3, 4];
-var DEFAULT_CHART_ROWS = 2;
-function selectorOf(config, devices) {
-  if (devices < 2) {
-    return void 0;
-  }
-  const selector = config.selector ?? "list";
-  return selector === "segments" && devices > MAX_SEGMENTS ? "list" : selector;
-}
-var GAP = 12;
-var EDGES = 2 * 16 + 2 * 1;
-var HEADER = 46;
-var PILLS = 26;
-var ADVICE = 146;
-var SLIDER = 38;
-var SEGMENTS = 28;
-var ROW = 49;
-var ROW_STEP = 64;
-function listHeight(config, devices) {
-  const content = Math.max(devices - 1, 0) * ROW;
-  return config.list_rows ? Math.min(content, config.list_rows * ROW_STEP - GAP) : content;
-}
-function cardHeight(config, devices) {
-  if (config.layout === "line") {
-    return LINE;
-  }
-  const selector = selectorOf(config, devices);
-  const chart2 = (config.chart_rows ?? DEFAULT_CHART_ROWS) * ROW_STEP - GAP;
-  const chooser = selector === "list" ? GAP + listHeight(config, devices) : selector === "segments" ? GAP + SEGMENTS : 0;
-  return wholeRows(EDGES + HEADER + PILLS + ADVICE + chart2 + SLIDER + 4 * GAP + chooser);
-}
-
-// src/editor.ts
-var DEFAULTS = { layout: "full", selector: "list", chart_rows: DEFAULT_CHART_ROWS };
-var TYPED = ["title", "list_rows", "chart_rows", "price_low", "price_high"];
-var RunCycleCardEditor = class extends i4 {
-  constructor() {
-    super(...arguments);
-    this.config = { type: "custom:run-cycle-card" };
-    this.devices = [];
-    this.asked = false;
-    this.typing = new Typing(
-      this,
-      () => this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this.config }, bubbles: true, composed: true }))
-    );
-  }
-  setConfig(config) {
-    this.config = { ...config };
-  }
-  willUpdate() {
-    if (this.hass?.callWS && !this.asked) {
-      this.asked = true;
-      this.hass.callWS({ type: `${DOMAIN}/devices` }).then(
-        (devices) => this.devices = devices,
-        () => void 0
-      );
-    }
-  }
-  /** The devices ticked, or a line's only one. One that is gone isn't among them. */
-  shown() {
-    const all = this.devices.map((device) => device.entry_id);
-    const shown = this.config.devices ? all.filter((id) => this.config.devices.includes(id)) : all;
-    return this.config.layout === "line" ? shown.slice(0, 1) : shown;
-  }
-  render() {
-    if (!this.hass) {
-      return A;
-    }
-    const text = (key) => this.text(key);
-    const shown = this.shown();
-    const selector = selectorOf(this.config, shown.length);
-    const price = (name) => ({ name, selector: { number: { step: "any", mode: "box" } } });
-    const line2 = this.config.layout === "line";
-    const options = this.devices.map((device) => ({ value: device.entry_id, label: device.name }));
-    const schema = [
-      layoutField(LAYOUTS, text),
-      { name: "title", selector: { text: {} } },
-      line2 ? { name: "device", required: true, selector: { select: { mode: "dropdown", options } } } : { name: "devices", selector: { select: { multiple: true, mode: "list", options } } },
-      ...selector ? [
-        dropdown(
-          "selector",
-          SELECTORS.filter((value) => value !== "segments" || shown.length <= MAX_SEGMENTS),
-          text
-        )
-      ] : [],
-      ...selector === "list" ? listRowsField(false) : [],
-      {
-        name: "chart_rows",
-        selector: { number: { min: CHART_ROWS[0], max: CHART_ROWS[CHART_ROWS.length - 1], step: 1, mode: "box" } }
-      },
-      price("price_low"),
-      price("price_high")
-    ];
-    return b2`<ha-form
-            .hass=${this.hass}
-            .data=${{ ...DEFAULTS, ...this.config, devices: shown, device: shown[0], ...selector ? { selector } : {} }}
-            .schema=${schema}
-            .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
-            .computeHelper=${(entry) => helperOf(text, entry.name)}
-            @value-changed=${(event) => {
-      event.stopPropagation();
-      this.changed({ ...event.detail.value });
-    }}
-        ></ha-form>`;
-  }
-  changed(value) {
-    const device = this.config.layout === "line" ? value.device : this.shown()[0];
-    delete value.device;
-    const ticked = value.layout === "line" ? [device] : value.devices ?? [];
-    value.devices = this.devices.length ? ticked : this.config.devices;
-    if (this.devices.length && this.devices.every((device2) => ticked.includes(device2.entry_id))) {
-      delete value.devices;
-    }
-    if (this.config.selector === "segments" && this.shown().length > MAX_SEGMENTS && value.selector === "list") {
-      value.selector = "segments";
-    }
-    for (const [key, set] of Object.entries(value)) {
-      if (set === void 0 || set === null || set === "" || DEFAULTS[key] === set) {
-        delete value[key];
-      }
-    }
-    const waits = typedOnly(value, this.config, TYPED);
-    this.config = value;
-    this.typing.changed(waits);
-  }
-  text(key) {
-    return translate(this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage(), key);
-  }
-};
-__decorateClass([
-  n4({ attribute: false })
-], RunCycleCardEditor.prototype, "hass", 2);
-__decorateClass([
-  r5()
-], RunCycleCardEditor.prototype, "config", 2);
-__decorateClass([
-  r5()
-], RunCycleCardEditor.prototype, "devices", 2);
-if (!customElements.get("run-cycle-card-editor")) {
-  customElements.define("run-cycle-card-editor", RunCycleCardEditor);
 }
 
 // src/look.ts
@@ -1781,6 +1607,27 @@ var lookPlot = /* @__PURE__ */ (() => i`
         transform: translateX(-100%);
     }
 `)();
+var lookTip = /* @__PURE__ */ (() => i`
+    .look-tip {
+        position: absolute;
+        z-index: 2;
+        box-sizing: border-box;
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+        background: var(--card-background-color, #fff);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        color: var(--primary-text-color);
+        font-size: 11px;
+        line-height: 15px;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+
+    .look-tip[hidden] {
+        display: none;
+    }
+`)();
 var PROBLEM_ICONS = {
   /** Nothing has been chosen in the card's settings yet. */
   setup: "mdi:cog-outline",
@@ -2065,6 +1912,460 @@ function placeDialog(dialog, line2) {
   dialog.style.top = `${Math.max(top, DIALOG_EDGE_PX)}px`;
 }
 
+// src/card-base.ts
+var HUNDREDTHS = { EUR: "", USD: "\xA2", GBP: "p", SEK: "\xF6re", NOK: "\xF8re", DKK: "\xF8re" };
+var PlannerCard = class extends i4 {
+  constructor() {
+    super(...arguments);
+    this.formats = /* @__PURE__ */ new Map();
+    this.numbers = /* @__PURE__ */ new Map();
+    this.clocks = /* @__PURE__ */ new Map();
+  }
+  /** Formatters are kept, as making one is slow and a chart needs many times each time it is drawn. */
+  format(at, options, language = this.language()) {
+    const key = JSON.stringify([language, this.hass?.config?.time_zone, options]);
+    let format = this.formats.get(key);
+    if (!format) {
+      format = new Intl.DateTimeFormat(language, { timeZone: this.hass?.config?.time_zone, ...options });
+      this.formats.set(key, format);
+    }
+    return format.format(at);
+  }
+  clock(at) {
+    return this.format(at, { hour: "numeric", minute: "2-digit", hourCycle: this.twelve() ? "h12" : "h23" });
+  }
+  /** Whether the clock has 12 hours: the user's choice, or the language's or the system's own. */
+  twelve() {
+    const chosen = this.hass?.locale?.time_format;
+    const language = chosen === "system" ? void 0 : this.language();
+    if (chosen === "12" || chosen === "24") {
+      return chosen === "12";
+    }
+    let twelve = this.clocks.get(language);
+    if (twelve === void 0) {
+      twelve = !!new Intl.DateTimeFormat(language, { hour: "numeric" }).resolvedOptions().hour12;
+      this.clocks.set(language, twelve);
+    }
+    return twelve;
+  }
+  date(at) {
+    return this.format(at, { year: "numeric", month: "2-digit", day: "2-digit" }, "en-CA");
+  }
+  minuteOfDay(at) {
+    const [hours, minutes] = this.format(at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, "en-GB").split(":").map(Number);
+    return hours * 60 + minutes;
+  }
+  duration(length) {
+    const total = Math.max(Math.round(length / MINUTE), 0);
+    const [hours, minutes] = [Math.floor(total / 60), total % 60];
+    return [
+      ...hours ? [`${hours} ${this.text("unit.hour")}`] : [],
+      ...minutes || !hours ? [`${minutes} ${this.text("unit.minute")}`] : []
+    ].join(" ");
+  }
+  number(value, digits) {
+    const key = `${this.language()} ${digits}`;
+    let format = this.numbers.get(key);
+    if (!format) {
+      format = new Intl.NumberFormat(this.language(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+      this.numbers.set(key, format);
+    }
+    return format.format(value);
+  }
+  litres(value) {
+    return `${this.number(value, 0)} ${this.text("unit.litre")}`;
+  }
+  /** What turns the currency into the unit that small costs are shown in, and that unit's name. */
+  smallUnit(currency) {
+    const hundredth = HUNDREDTHS[currency];
+    return hundredth === void 0 ? { factor: 1, unit: currency } : { factor: 100, unit: hundredth || this.text("unit.cent") };
+  }
+  /** A cost without its unit, in hundredths to the nearest one unless it is small, and in whole currency to two decimals. */
+  amount(value, factor) {
+    return this.number(value, factor === 1 ? 2 : Math.abs(value) < 9.95 ? 1 : 0);
+  }
+  language() {
+    return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
+  }
+  text(key, values = {}) {
+    return Object.entries(values).reduce(
+      (text, [name, value]) => text.replace(`{${name}}`, () => value),
+      translate(this.language(), key)
+    );
+  }
+  iconButton(icon, label, act, kind = "") {
+    return b2`<button type="button" class="icon-button ${kind}" title=${label} aria-label=${label} @click=${act}>
+            <ha-icon icon=${icon}></ha-icon>
+        </button>`;
+  }
+  /** Why there is no device to show. */
+  trouble(names, ids, beside = false) {
+    if (!names) {
+      return problem("unavailable", this.text("common.unavailable"), { beside });
+    }
+    if (ids.length) {
+      const text = ids.length === 1 ? this.text("common.missing_one") : this.text("common.missing_other", { count: String(ids.length) });
+      return problem("missing", text, { ids, beside });
+    }
+    return problem("setup", this.text(names.length ? "common.none_shown" : "common.no_devices"), { beside });
+  }
+};
+__decorateClass([
+  n4({ attribute: false })
+], PlannerCard.prototype, "hass", 2);
+
+// src/const.ts
+var CARD_VERSION = "1.1.0";
+var DOMAIN = "run_cycle_planner";
+
+// src/editor-parts.ts
+function helperOf(text, name, title = "") {
+  const key = `editor.${name}_helper`;
+  const helper = text(key);
+  return helper === key ? void 0 : helper.replace("{title}", () => title);
+}
+function dropdown(name, values, text) {
+  return {
+    name,
+    required: true,
+    selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } }
+  };
+}
+function layoutField(layouts, text) {
+  return dropdown("layout", layouts, text);
+}
+function listRowsField(held) {
+  return held ? [] : [{ name: "list_rows", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } }];
+}
+var TYPING_MS = 350;
+function typedOnly(after, before, texts) {
+  const a3 = after ?? {};
+  const b3 = before ?? {};
+  const changed = [.../* @__PURE__ */ new Set([...Object.keys(a3), ...Object.keys(b3)])].filter((key) => JSON.stringify(a3[key]) !== JSON.stringify(b3[key]));
+  return changed.length > 0 && changed.every((key) => texts.includes(key));
+}
+var Typing = class {
+  constructor(host, send) {
+    this.send = send;
+    host.addEventListener("focusout", () => {
+      if (this.pending !== void 0) this.now();
+    });
+  }
+  /** A change made: a typed one waits, any other goes now. */
+  changed(typed) {
+    window.clearTimeout(this.pending);
+    if (typed) this.pending = window.setTimeout(() => this.now(), TYPING_MS);
+    else this.now();
+  }
+  now() {
+    window.clearTimeout(this.pending);
+    this.pending = void 0;
+    this.send();
+  }
+};
+
+// src/list-size.ts
+var ROW_PX = 56;
+var ROW_GAP_PX = 8;
+function rowsHeight(rows) {
+  return rows * (ROW_PX + ROW_GAP_PX) - ROW_GAP_PX;
+}
+function rowsOf(height) {
+  return Math.max(1, Math.ceil((height + ROW_GAP_PX) / (ROW_PX + ROW_GAP_PX)));
+}
+function validListRows(config) {
+  const rows = config.list_rows;
+  return rows === void 0 || rows === null || Number.isInteger(rows) && rows >= 1;
+}
+function wholeRows(height) {
+  return rowsHeight(rowsOf(height));
+}
+
+// src/types.ts
+var LAYOUTS = ["full", "line"];
+var LINE = 56;
+var SELECTORS = ["list", "segments", "menu"];
+var MAX_SEGMENTS = 8;
+var CHART_ROWS = [1, 2, 3, 4];
+var DEFAULT_CHART_ROWS = 2;
+function selectorOf(config, devices) {
+  if (devices < 2) {
+    return void 0;
+  }
+  const selector = config.selector ?? "list";
+  return selector === "segments" && devices > MAX_SEGMENTS ? "list" : selector;
+}
+var GAP = 12;
+var EDGES = 2 * 16 + 2 * 1;
+var HEADER = 46;
+var PILLS = 26;
+var ADVICE = 146;
+var SLIDER = 38;
+var SEGMENTS = 28;
+var ROW = 49;
+var ROW_STEP = 64;
+function listHeight(config, devices) {
+  const content = Math.max(devices - 1, 0) * ROW;
+  return config.list_rows ? Math.min(content, config.list_rows * ROW_STEP - GAP) : content;
+}
+function cardHeight(config, devices) {
+  if (config.layout === "line") {
+    return LINE;
+  }
+  const selector = selectorOf(config, devices);
+  const chart2 = (config.chart_rows ?? DEFAULT_CHART_ROWS) * ROW_STEP - GAP;
+  const chooser = selector === "list" ? GAP + listHeight(config, devices) : selector === "segments" ? GAP + SEGMENTS : 0;
+  return wholeRows(EDGES + HEADER + PILLS + ADVICE + chart2 + SLIDER + 4 * GAP + chooser);
+}
+var CALENDAR_ROWS = [4, 5, 6];
+var DEFAULT_CALENDAR_ROWS = 4;
+var TITLE = 32;
+var CALENDAR_TILE = 68;
+function calendarHeight(config) {
+  const calendar = (config.calendar_rows ?? DEFAULT_CALENDAR_ROWS) * ROW_STEP - GAP;
+  return wholeRows(EDGES + TITLE + PILLS + calendar + 2 * CALENDAR_TILE + 8 + 3 * GAP);
+}
+
+// src/editor.ts
+var DEFAULTS = { layout: "full", selector: "list", chart_rows: DEFAULT_CHART_ROWS };
+var TYPED = ["title", "list_rows", "chart_rows", "price_low", "price_high"];
+var RunCycleCardEditor = class extends i4 {
+  constructor() {
+    super(...arguments);
+    this.config = { type: "custom:run-cycle-card" };
+    this.devices = [];
+    this.asked = false;
+    this.typing = new Typing(
+      this,
+      () => this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this.config }, bubbles: true, composed: true }))
+    );
+  }
+  setConfig(config) {
+    this.config = { ...config };
+  }
+  willUpdate() {
+    if (this.hass?.callWS && !this.asked) {
+      this.asked = true;
+      this.hass.callWS({ type: `${DOMAIN}/devices` }).then(
+        (devices) => this.devices = devices,
+        () => void 0
+      );
+    }
+  }
+  /** The devices ticked, or a line's only one. One that is gone isn't among them. */
+  shown() {
+    const all = this.devices.map((device) => device.entry_id);
+    const shown = this.config.devices ? all.filter((id) => this.config.devices.includes(id)) : all;
+    return this.config.layout === "line" ? shown.slice(0, 1) : shown;
+  }
+  render() {
+    if (!this.hass) {
+      return A;
+    }
+    const text = (key) => this.text(key);
+    const shown = this.shown();
+    const selector = selectorOf(this.config, shown.length);
+    const price = (name) => ({ name, selector: { number: { step: "any", mode: "box" } } });
+    const line2 = this.config.layout === "line";
+    const options = this.devices.map((device) => ({ value: device.entry_id, label: device.name }));
+    const schema = [
+      layoutField(LAYOUTS, text),
+      { name: "title", selector: { text: {} } },
+      line2 ? { name: "device", required: true, selector: { select: { mode: "dropdown", options } } } : { name: "devices", selector: { select: { multiple: true, mode: "list", options } } },
+      ...selector ? [
+        dropdown(
+          "selector",
+          SELECTORS.filter((value) => value !== "segments" || shown.length <= MAX_SEGMENTS),
+          text
+        )
+      ] : [],
+      ...selector === "list" ? listRowsField(false) : [],
+      {
+        name: "chart_rows",
+        selector: { number: { min: CHART_ROWS[0], max: CHART_ROWS[CHART_ROWS.length - 1], step: 1, mode: "box" } }
+      },
+      price("price_low"),
+      price("price_high")
+    ];
+    return b2`<ha-form
+            .hass=${this.hass}
+            .data=${{ ...DEFAULTS, ...this.config, devices: shown, device: shown[0], ...selector ? { selector } : {} }}
+            .schema=${schema}
+            .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
+            .computeHelper=${(entry) => helperOf(text, entry.name)}
+            @value-changed=${(event) => {
+      event.stopPropagation();
+      this.changed({ ...event.detail.value });
+    }}
+        ></ha-form>`;
+  }
+  changed(value) {
+    const device = this.config.layout === "line" ? value.device : this.shown()[0];
+    delete value.device;
+    const ticked = value.layout === "line" ? [device] : value.devices ?? [];
+    value.devices = this.devices.length ? ticked : this.config.devices;
+    if (this.devices.length && this.devices.every((device2) => ticked.includes(device2.entry_id))) {
+      delete value.devices;
+    }
+    if (this.config.selector === "segments" && this.shown().length > MAX_SEGMENTS && value.selector === "list") {
+      value.selector = "segments";
+    }
+    for (const [key, set] of Object.entries(value)) {
+      if (set === void 0 || set === null || set === "" || DEFAULTS[key] === set) {
+        delete value[key];
+      }
+    }
+    const waits = typedOnly(value, this.config, TYPED);
+    this.config = value;
+    this.typing.changed(waits);
+  }
+  text(key) {
+    return translate(this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage(), key);
+  }
+};
+__decorateClass([
+  n4({ attribute: false })
+], RunCycleCardEditor.prototype, "hass", 2);
+__decorateClass([
+  r5()
+], RunCycleCardEditor.prototype, "config", 2);
+__decorateClass([
+  r5()
+], RunCycleCardEditor.prototype, "devices", 2);
+if (!customElements.get("run-cycle-card-editor")) {
+  customElements.define("run-cycle-card-editor", RunCycleCardEditor);
+}
+
+// src/calendar.ts
+var DAY = 864e5;
+var DAY_MINUTES = 1440;
+var PERIODS = ["week", "month", "year"];
+function dayOf(date) {
+  return Date.parse(date) / DAY;
+}
+function weekdayOf(day) {
+  return (day + 4) % 7;
+}
+var WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+function firstWeekday(chosen, language) {
+  const day = WEEKDAYS.indexOf(chosen ?? "");
+  if (day >= 0) {
+    return day;
+  }
+  const locale = new Intl.Locale(language);
+  return ((locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay ?? 1) % 7;
+}
+function span(period, offset, today, first) {
+  if (period === "week") {
+    const from = today - (weekdayOf(today) - first + 7) % 7 + 7 * offset;
+    return [from, from + 7];
+  }
+  const date = new Date(today * DAY);
+  const [year, month] = [date.getUTCFullYear(), date.getUTCMonth()];
+  const start = (step) => (period === "month" ? Date.UTC(year, month + offset + step, 1) : Date.UTC(year + offset + step, 0, 1)) / DAY;
+  return [start(0), start(1)];
+}
+function partOn(run, day) {
+  const from = day === run.day ? run.minute : 0;
+  const to = day === run.endDay ? run.endMinute : DAY_MINUTES;
+  return day < run.day || day > run.endDay || day > run.day && to === 0 ? void 0 : [from, Math.max(from, to)];
+}
+function rate(count, [from, to], first, today) {
+  const days2 = Math.max(Math.min(to, today + 1) - Math.max(from, first), 1);
+  return days2 > 7 ? { value: count / days2 * 7, per: "week" } : { value: count / days2, per: "day" };
+}
+function nearest(boxes, x2, y3, within) {
+  let best;
+  let least = within;
+  boxes.forEach((box, index) => {
+    const distance = Math.hypot(Math.max(box.left - x2, 0, x2 - box.right), Math.max(box.top - y3, 0, y3 - box.bottom));
+    if (distance < least || best === void 0 && distance <= least) {
+      [best, least] = [index, distance];
+    }
+  });
+  return best;
+}
+
+// src/calendar-editor.ts
+var DEFAULTS2 = { period: "month", calendar_rows: DEFAULT_CALENDAR_ROWS };
+var RunCalendarCardEditor = class extends i4 {
+  constructor() {
+    super(...arguments);
+    this.config = { type: "custom:run-calendar-card" };
+    this.devices = [];
+    this.asked = false;
+    this.typing = new Typing(
+      this,
+      () => this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this.config }, bubbles: true, composed: true }))
+    );
+  }
+  setConfig(config) {
+    this.config = { ...config };
+  }
+  willUpdate() {
+    if (this.hass?.callWS && !this.asked) {
+      this.asked = true;
+      this.hass.callWS({ type: `${DOMAIN}/devices`, unplanned: true }).then(
+        (devices) => this.devices = devices,
+        () => void 0
+      );
+    }
+  }
+  render() {
+    if (!this.hass) {
+      return A;
+    }
+    const text = (key) => translate(this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage(), key);
+    const all = this.devices.map((device) => device.entry_id);
+    const options = this.devices.map((device) => ({ value: device.entry_id, label: device.name }));
+    const [min, max] = [CALENDAR_ROWS[0], CALENDAR_ROWS[CALENDAR_ROWS.length - 1]];
+    const schema = [
+      { name: "devices", selector: { select: { multiple: true, mode: "list", options } } },
+      dropdown("period", PERIODS, text),
+      { name: "calendar_rows", selector: { number: { min, max, step: 1, mode: "box" } } }
+    ];
+    const devices = this.config.devices ? all.filter((id) => this.config.devices.includes(id)) : all;
+    return b2`<ha-form
+            .hass=${this.hass}
+            .data=${{ ...DEFAULTS2, ...this.config, devices }}
+            .schema=${schema}
+            .computeLabel=${(entry) => text(`editor.${entry.name}`)}
+            .computeHelper=${(entry) => helperOf(text, entry.name)}
+            @value-changed=${(event) => {
+      event.stopPropagation();
+      this.changed({ ...event.detail.value });
+    }}
+        ></ha-form>`;
+  }
+  changed(value) {
+    const ticked = value.devices ?? [];
+    value.devices = this.devices.length ? ticked : this.config.devices;
+    if (this.devices.length && this.devices.every((device) => ticked.includes(device.entry_id))) {
+      delete value.devices;
+    }
+    for (const [key, set] of Object.entries(value)) {
+      if (set === void 0 || set === null || set === "" || DEFAULTS2[key] === set) {
+        delete value[key];
+      }
+    }
+    const waits = typedOnly(value, this.config, ["calendar_rows"]);
+    this.config = value;
+    this.typing.changed(waits);
+  }
+};
+__decorateClass([
+  n4({ attribute: false })
+], RunCalendarCardEditor.prototype, "hass", 2);
+__decorateClass([
+  r5()
+], RunCalendarCardEditor.prototype, "config", 2);
+__decorateClass([
+  r5()
+], RunCalendarCardEditor.prototype, "devices", 2);
+if (!customElements.get("run-calendar-card-editor")) {
+  customElements.define("run-calendar-card-editor", RunCalendarCardEditor);
+}
+
 // src/side-scroll.ts
 var DRAG_PX = 4;
 var FADE_PX = 24;
@@ -2184,6 +2485,121 @@ var SideScroll = class {
 };
 
 // src/styles.ts
+var baseStyles = i`
+    :host {
+        display: block;
+        --run-ground: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+        --run-hover: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+        --run-outline: color-mix(in srgb, var(--secondary-text-color) 35%, transparent);
+        --run-info: var(--info-color, #039be5);
+        --run-warning: var(--warning-color, #ffa600);
+    }
+    ha-card {
+        display: flex;
+        flex-direction: column;
+        gap: ${GAP}px;
+        box-sizing: border-box;
+        padding: 16px;
+        transition: none;
+    }
+    ha-card.narrow {
+        padding: 12px;
+        --look-pad: 12px;
+    }
+    ha-card > * {
+        flex: none;
+    }
+
+    button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
+    }
+    button:focus-visible,
+    input:focus-visible,
+    [role="slider"]:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 1px;
+    }
+    ha-icon {
+        display: flex;
+    }
+
+    .icon-button {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+    }
+    /* The icon ends where the parts under it do. */
+    .look-header .icon-button {
+        margin-inline-end: -6px;
+    }
+    .look-header .icon-button:not(:last-child) {
+        margin-inline-end: 0;
+    }
+    .look-header .icon-button.close {
+        width: 40px;
+        height: 40px;
+        margin-inline-end: -10px;
+    }
+
+    .tile {
+        box-sizing: border-box;
+        min-width: 0;
+        padding: 8px 10px;
+        border-radius: 12px;
+        background: var(--run-ground);
+        text-align: start;
+        overflow: hidden;
+    }
+    .tile small,
+    .tile b {
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .tile small {
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--secondary-text-color);
+    }
+    .tile b {
+        font-size: 24px;
+        line-height: 30px;
+        font-weight: 400;
+    }
+    .tile i {
+        font-style: normal;
+        font-size: 13px;
+        color: var(--secondary-text-color);
+    }
+    .narrow .tile {
+        padding-inline: 8px;
+    }
+    .narrow .tile b {
+        font-size: 20px;
+    }
+    .narrow .tile i {
+        font-size: 12px;
+    }
+
+    @media (hover: hover) {
+        .icon-button:hover {
+            color: var(--primary-text-color);
+            background: var(--run-hover);
+        }
+    }
+`;
 var cardStyles = [
   lookHeader,
   lookScroll,
@@ -2194,31 +2610,8 @@ var cardStyles = [
   lookDialog,
   lookLine,
   sideScrollStyles,
+  baseStyles,
   i`
-        :host {
-            display: block;
-            --run-ground: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
-            --run-hover: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
-            --run-outline: color-mix(in srgb, var(--secondary-text-color) 35%, transparent);
-            --run-info: var(--info-color, #039be5);
-            --run-warning: var(--warning-color, #ffa600);
-        }
-        ha-card {
-            display: flex;
-            flex-direction: column;
-            gap: ${GAP}px;
-            box-sizing: border-box;
-            padding: 16px;
-            transition: none;
-        }
-        ha-card.narrow {
-            padding: 12px;
-            --look-pad: 12px;
-        }
-        ha-card > * {
-            flex: none;
-        }
-
         /* The line */
         ha-card.line {
             padding: 0;
@@ -2264,24 +2657,6 @@ var cardStyles = [
             --ha-card-box-shadow: none;
             background: none;
         }
-        button {
-            font: inherit;
-            color: inherit;
-            background: none;
-            border: 0;
-            padding: 0;
-            cursor: pointer;
-        }
-        button:focus-visible,
-        input:focus-visible,
-        [role="slider"]:focus-visible {
-            outline: 2px solid var(--primary-color);
-            outline-offset: 1px;
-        }
-        ha-icon {
-            display: flex;
-        }
-
         /* The header. In the menu's layout a button covers its texts. */
         .head {
             position: relative;
@@ -2309,30 +2684,6 @@ var cardStyles = [
         .look-sub .opens {
             --mdc-icon-size: 16px;
         }
-        .icon-button {
-            flex: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            color: var(--secondary-text-color);
-            --mdc-icon-size: 20px;
-        }
-        /* The icon ends where the parts under it do. */
-        .look-header .icon-button {
-            margin-inline-end: -6px;
-        }
-        .look-header .icon-button:not(:last-child) {
-            margin-inline-end: 0;
-        }
-        .look-header .icon-button.close {
-            width: 40px;
-            height: 40px;
-            margin-inline-end: -10px;
-        }
-
         /* Over the button that covers the header in the menu's layout. */
         .icon-button.warning {
             position: relative;
@@ -2426,46 +2777,6 @@ var cardStyles = [
             grid-auto-columns: minmax(0, 1fr);
             gap: 8px;
             height: 62px;
-        }
-        .tile {
-            box-sizing: border-box;
-            min-width: 0;
-            padding: 8px 10px;
-            border-radius: 12px;
-            background: var(--run-ground);
-            text-align: start;
-            overflow: hidden;
-        }
-        .tile small,
-        .tile b {
-            display: block;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .tile small {
-            font-size: 12px;
-            line-height: 16px;
-            color: var(--secondary-text-color);
-        }
-        .tile b {
-            font-size: 24px;
-            line-height: 30px;
-            font-weight: 400;
-        }
-        .tile i {
-            font-style: normal;
-            font-size: 13px;
-            color: var(--secondary-text-color);
-        }
-        .narrow .tile {
-            padding-inline: 8px;
-        }
-        .narrow .tile b {
-            font-size: 20px;
-        }
-        .narrow .tile i {
-            font-size: 12px;
         }
         button.tile {
             padding: 7px 9px;
@@ -2865,10 +3176,7 @@ var cardStyles = [
         }
 
         @media (hover: hover) {
-            .icon-button:hover {
-                color: var(--primary-text-color);
-                background: var(--run-hover);
-            }
+            .icon-button.warning:hover,
             .cover:hover ~ * .opens,
             .tabs button:not(.on):hover {
                 color: var(--primary-text-color);
@@ -2898,18 +3206,919 @@ var cardStyles = [
     `
 ];
 
-// src/run-cycle-card.ts
-var TICK_MS = 2e4;
+// src/calendar-styles.ts
+var calendarStyles = [
+  lookHeader,
+  lookPills,
+  lookSegments,
+  lookPlot,
+  lookTip,
+  lookMessage,
+  sideScrollStyles,
+  baseStyles,
+  i`
+        ha-card {
+            position: relative;
+            --dot: 12px;
+        }
+        .look-side-scroll {
+            flex-wrap: nowrap;
+            height: 28px;
+            align-items: center;
+        }
+
+        .step {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 12px;
+            line-height: 16px;
+            white-space: nowrap;
+            color: var(--secondary-text-color);
+        }
+        .step .icon-button:disabled {
+            opacity: 0.3;
+            cursor: default;
+            background: none;
+            color: var(--secondary-text-color);
+        }
+
+        /* The calendar has all the height the other parts leave. */
+        .calendar {
+            flex: 1 1 0;
+            min-height: 0;
+            padding: 8px;
+            font-size: 10.5px;
+            line-height: 15px;
+            color: var(--secondary-text-color);
+        }
+        .calendar > * {
+            height: 100%;
+        }
+        .mark {
+            display: block;
+            min-width: 0;
+        }
+        .mark.run {
+            border-radius: 999px;
+            background: var(--run-info);
+        }
+        .mark.on,
+        .mark:focus-visible {
+            outline: 2px solid var(--primary-text-color);
+            outline-offset: 0;
+        }
+        .today {
+            color: var(--primary-text-color);
+        }
+
+        .week {
+            display: grid;
+            grid-template-columns: max-content minmax(0, 1fr);
+            grid-template-rows: repeat(7, minmax(0, 1fr)) 15px;
+            column-gap: 8px;
+        }
+        .week > span {
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+        }
+        .week > .today {
+            font-weight: 600;
+        }
+        .hours {
+            position: relative;
+            border-top: 1px solid var(--run-hover);
+            background: repeating-linear-gradient(90deg, var(--run-hover) 0 1px, transparent 1px 25%);
+        }
+        .hours .run {
+            position: absolute;
+            top: calc(50% - var(--dot) / 2);
+            height: var(--dot);
+        }
+        .axis {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+        }
+
+        .month {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            grid-template-rows: 15px;
+            grid-auto-rows: minmax(0, 1fr);
+            gap: 3px;
+        }
+        .weekday {
+            text-align: center;
+        }
+        .day {
+            display: flex;
+            flex-direction: column;
+            padding: 1px 4px;
+            border-radius: 6px;
+            background: var(--run-ground);
+        }
+        .day.today {
+            box-shadow: inset 0 0 0 1px var(--secondary-text-color);
+        }
+        .day > span {
+            line-height: 13px;
+        }
+        .dots {
+            flex: 1;
+            display: flex;
+            flex-wrap: wrap;
+            align-content: center;
+            gap: 3px;
+            --dot: 9px;
+        }
+        .dots.many {
+            gap: 2px;
+            --dot: 7px;
+        }
+        .dots .run {
+            width: var(--dot);
+            height: var(--dot);
+        }
+        .mark.count {
+            padding: 0 6px;
+            border-radius: 999px;
+            color: var(--primary-text-color);
+            background: color-mix(in srgb, var(--run-info) 45%, transparent);
+        }
+
+        .year {
+            display: grid;
+            grid-template-columns: max-content repeat(31, minmax(0, 1fr));
+            grid-template-rows: repeat(12, minmax(0, 1fr)) 15px;
+            gap: 2px;
+        }
+        .year > span {
+            display: flex;
+            align-items: center;
+            padding-inline-end: 4px;
+        }
+        .year > .number {
+            grid-row: 13;
+            padding: 0;
+            overflow: visible;
+            white-space: nowrap;
+        }
+        .square {
+            border-radius: 3px;
+            background: var(--run-hover);
+        }
+        .square.mark {
+            background: color-mix(in srgb, var(--run-info) var(--strength), transparent);
+        }
+        .square.coming {
+            opacity: 0.4;
+        }
+
+        /* All on one line where they fit, and otherwise on two. */
+        .fits {
+            container-type: inline-size;
+        }
+        .tiles {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .tiles .tile {
+            flex: 1 1 0;
+            height: ${CALENDAR_TILE}px;
+            padding: 6px 10px;
+        }
+        .tiles .tile b {
+            /* A unit in its smaller text would make the line higher than in a tile without one. */
+            height: 26px;
+            font-size: 20px;
+            line-height: 26px;
+        }
+        .tiles .tile i {
+            font-size: 12px;
+        }
+        .tiles .tile .detail {
+            font-size: 11px;
+            line-height: 14px;
+        }
+        .tiles.of-5 .tile {
+            padding-inline: 8px;
+        }
+        @container (max-width: 385px) {
+            .of-4 .tile {
+                flex-basis: 40%;
+            }
+        }
+        @container (max-width: 465px) {
+            .of-5 .tile {
+                flex-basis: 30%;
+            }
+        }
+
+        .look-tip {
+            max-width: calc(100% - 12px);
+        }
+        .look-tip b {
+            font-weight: 600;
+        }
+        .look-tip table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .look-tip td {
+            padding: 0;
+            vertical-align: top;
+        }
+        .look-tip td:first-child {
+            padding-inline-end: 12px;
+            color: var(--secondary-text-color);
+        }
+        .look-tip td:last-child {
+            text-align: end;
+        }
+        .look-tip td {
+            white-space: normal;
+        }
+        .look-tip .list td {
+            white-space: nowrap;
+            color: var(--primary-text-color);
+        }
+        .look-tip .list td:nth-child(2) {
+            padding-inline-end: 12px;
+            white-space: normal;
+        }
+        .look-tip .more {
+            color: var(--secondary-text-color);
+        }
+
+        .narrow {
+            --dot: 9px;
+        }
+        .narrow .calendar {
+            padding: 6px;
+        }
+        .narrow .dots {
+            gap: 2px;
+            --dot: 7px;
+        }
+        .narrow .dots.many {
+            --dot: 5px;
+        }
+        .narrow .day {
+            padding: 1px 3px;
+        }
+        .narrow .year {
+            gap: 1px;
+        }
+        .narrow .square {
+            border-radius: 2px;
+        }
+
+        @media (hover: hover) {
+            .mark:hover {
+                outline: 2px solid var(--primary-text-color);
+                outline-offset: 0;
+            }
+            .step .icon-button:disabled:hover {
+                background: none;
+                color: var(--secondary-text-color);
+            }
+        }
+    `
+];
+
+// src/run-calendar-card.ts
+var TICK_MS = MINUTE;
 var READ_MS = 5 * MINUTE;
-var GATHER_MS = 200;
 var NARROW_PX = 400;
+var DEFAULT_ICON = "mdi:calendar-clock";
+var DASH = "\u2013";
+var MAX_DOTS = 12;
+var MAX_LARGE_DOTS = 6;
+var LISTED = 8;
+var PRESS_PX = 24;
+var TIP = { gap: 8, edge: 6 };
+var RunCalendarCard = class extends PlannerCard {
+  constructor() {
+    super();
+    this.calendars = /* @__PURE__ */ new Map();
+    this.failed = false;
+    this.today = 0;
+    this.period = "month";
+    this.offset = 0;
+    this.narrow = false;
+    this.readAt = 0;
+    this.reads = /* @__PURE__ */ new Map();
+    this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measure());
+    this.hover = (event) => {
+      if (event.pointerType !== "touch" && !this.tip?.pinned) {
+        this.point(this.markOf(event));
+      }
+    };
+    this.focused = (event) => {
+      if (event.target.matches(":focus-visible")) {
+        this.point(this.markOf(event));
+      }
+    };
+    this.leave = () => {
+      if (!this.tip?.pinned) {
+        this.tip = void 0;
+      }
+    };
+    /** A press pins the popup of the mark it hits or lands next to, and another on the same mark closes it. */
+    this.press = (event) => {
+      let mark = this.markOf(event);
+      if (!mark) {
+        const marks = [...this.renderRoot.querySelectorAll(".mark")];
+        const index = nearest(
+          marks.map((each) => each.getBoundingClientRect()),
+          event.clientX,
+          event.clientY,
+          PRESS_PX
+        );
+        mark = index === void 0 ? void 0 : marks[index].dataset.mark;
+      }
+      this.tip = !mark || this.tip?.pinned && this.tip.mark === mark ? void 0 : { mark, pinned: true };
+    };
+    /** A press anywhere else on the page. */
+    this.pressed = (event) => {
+      const plot = this.renderRoot.querySelector(".calendar");
+      if (this.tip?.pinned && plot && !event.composedPath().includes(plot)) {
+        this.tip = void 0;
+      }
+    };
+    this.keyed = (event) => {
+      if (event.key === "Escape") {
+        this.tip = void 0;
+      }
+    };
+    new SideScroll(this, () => this.renderRoot?.querySelectorAll(".look-side-scroll") ?? []);
+  }
+  static getConfigElement() {
+    return document.createElement("run-calendar-card-editor");
+  }
+  static getStubConfig() {
+    return {};
+  }
+  setConfig(config) {
+    const fail = (key, options = "") => new Error(translate(browserLanguage(), `common.${key}`).replace("{options}", options));
+    if (!config) {
+      throw fail("invalid_configuration");
+    }
+    const set = Object.fromEntries(Object.entries(config).filter(([, value]) => value !== null));
+    const strange = [
+      ...set.devices === void 0 || Array.isArray(set.devices) ? [] : ["devices"],
+      ...set.period === void 0 || PERIODS.includes(set.period) ? [] : ["period"],
+      ...set.calendar_rows === void 0 || CALENDAR_ROWS.includes(set.calendar_rows) ? [] : ["calendar_rows"]
+    ];
+    if (strange.length) {
+      throw fail("invalid_option", strange.join(", "));
+    }
+    if (set.period !== this.config?.period || !this.config) {
+      this.show(set.period ?? "month");
+    }
+    this.config = set;
+  }
+  // ---- The size ----
+  /** In units of 50 px, for a masonry view. */
+  getCardSize() {
+    return Math.ceil(this.height() / 50);
+  }
+  /** The card has its own height in whole rows, which the layout tab can't change. */
+  getGridOptions() {
+    const rows = (this.height() + 8) / 64;
+    return { columns: 12, min_columns: 12, max_columns: 12, min_rows: rows, max_rows: rows };
+  }
+  height() {
+    return calendarHeight(this.config ?? { type: "" });
+  }
+  // ---- The card's life ----
+  connectedCallback() {
+    super.connectedCallback();
+    this.timer = window.setInterval(() => this.tick(), TICK_MS);
+    window.addEventListener("click", this.pressed);
+    window.addEventListener("keydown", this.keyed);
+    if (this.hasUpdated) {
+      this.today = this.dayAt(Date.now());
+      void this.readAll();
+      this.requestUpdate();
+    }
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.clearInterval(this.timer);
+    window.removeEventListener("click", this.pressed);
+    window.removeEventListener("keydown", this.keyed);
+    this.tip = void 0;
+    this.resizes?.disconnect();
+    this.observed = void 0;
+  }
+  tick() {
+    this.today = this.dayAt(Date.now());
+    if (this.failed || !this.open() || Date.now() - this.readAt >= READ_MS) {
+      void this.readAll();
+    }
+  }
+  /** Home Assistant hands over a new `hass` on every state change, none of which the card shows. */
+  shouldUpdate(changed) {
+    const before = changed.get("hass");
+    if (!before || !this.hass) {
+      return true;
+    }
+    for (const [id, { runCount }] of this.calendars) {
+      if (runCount && before.states[runCount] !== this.hass.states[runCount]) {
+        void this.read(id);
+      }
+    }
+    return changed.size > 1 || before.locale !== this.hass.locale || before.config !== this.hass.config;
+  }
+  willUpdate(changed) {
+    if (changed.has("hass") && this.hass && !this.readAt) {
+      this.today = this.dayAt(Date.now());
+      void this.readAll();
+    } else if (changed.has("config") || changed.has("chosen")) {
+      this.readOpen();
+    }
+  }
+  updated() {
+    const card = this.renderRoot.querySelector("ha-card");
+    if (card && this.isConnected && card !== this.observed) {
+      this.resizes?.disconnect();
+      this.resizes?.observe(card, { box: "border-box" });
+      this.observed = card;
+    }
+    this.measure();
+  }
+  measure() {
+    const card = this.renderRoot.querySelector("ha-card");
+    if (card?.offsetWidth) {
+      this.narrow = card.offsetWidth < NARROW_PX;
+      fitSegments(this.renderRoot);
+      this.placeTip(card);
+    }
+  }
+  // ---- Reading ----
+  /** The devices, and again the runs of those that have been looked at. */
+  async readAll() {
+    if (!this.hass?.callWS || !this.isConnected) {
+      return;
+    }
+    this.readAt = Date.now();
+    try {
+      this.names = await this.hass.callWS({ type: `${DOMAIN}/devices`, unplanned: true });
+      this.failed = false;
+      const read2 = this.names.filter((device) => this.calendars.has(device.entry_id));
+      this.readOpen();
+      await Promise.all(read2.map((device) => this.read(device.entry_id)));
+    } catch {
+      this.failed = true;
+    }
+  }
+  readOpen() {
+    const id = this.open()?.entry_id;
+    if (id && !this.calendars.has(id)) {
+      void this.read(id);
+    }
+  }
+  async read(id) {
+    const read2 = (this.reads.get(id) ?? 0) + 1;
+    this.reads.set(id, read2);
+    try {
+      const data = await this.hass.callWS({ type: `${DOMAIN}/calendar`, entry_id: id });
+      if (read2 === this.reads.get(id)) {
+        const runs = data.runs.map((run) => this.placed(run));
+        this.calendars = new Map(this.calendars).set(id, { currency: data.currency, runCount: data.run_count, runs });
+      }
+    } catch {
+      this.failed = true;
+    }
+  }
+  placed(run) {
+    const [from, to] = [Date.parse(run.start), Date.parse(run.end)];
+    return {
+      ...run,
+      from,
+      to,
+      day: this.dayAt(from),
+      minute: this.minuteOfDay(from),
+      endDay: this.dayAt(to),
+      endMinute: this.minuteOfDay(to)
+    };
+  }
+  dayAt(at) {
+    return dayOf(this.date(at));
+  }
+  // ---- What there is to show ----
+  shown() {
+    const wanted = this.config?.devices;
+    return (this.names ?? []).filter((device) => !wanted || wanted.includes(device.entry_id));
+  }
+  /** The device that is open, the first one until another is chosen. */
+  open() {
+    const shown = this.shown();
+    return shown.find((device) => device.entry_id === this.chosen) ?? shown[0];
+  }
+  span() {
+    return span(this.period, this.offset, this.today, firstWeekday(this.hass?.locale?.first_weekday, this.language()));
+  }
+  show(period) {
+    this.period = period;
+    this.offset = 0;
+    this.tip = void 0;
+  }
+  // ---- Drawing ----
+  render() {
+    if (!this.hass || !this.config) {
+      return A;
+    }
+    const device = this.open();
+    return b2`<ha-card class=${this.narrow ? "narrow" : ""} style="height: ${this.height()}px">
+            ${device ? this.whole(device) : this.names || this.failed ? this.trouble(this.names, this.config.devices ?? []) : A}
+        </ha-card>`;
+  }
+  whole(device) {
+    const [from, to] = this.span();
+    const calendar = this.calendars.get(device.entry_id);
+    const runs = calendar?.runs.filter((run) => run.day >= from && run.day < to) ?? [];
+    return b2`${this.header(device, from, to, calendar)} ${this.chooser(device)}
+            <div class="look-pills" role="group">
+                ${PERIODS.map((period) => this.pill(this.text(`editor.period_${period}`), period === this.period, () => this.show(period)))}
+            </div>
+            <div
+                class="look-plot calendar"
+                @click=${this.press}
+                @pointerover=${this.hover}
+                @pointerleave=${this.leave}
+                @focusin=${this.focused}
+                @focusout=${this.leave}
+            >
+                ${calendar && !calendar.runs.length ? nothingToShow("mdi:calendar-blank-outline", this.text("history.no_runs"), { middle: true }) : this.period === "week" ? this.week(runs, from) : this.period === "month" ? this.month(runs, from, to) : this.year(runs, from)}
+            </div>
+            ${this.tiles(runs, [from, to], calendar)} ${calendar ? this.popup(runs, calendar) : A}`;
+  }
+  header(device, from, to, calendar) {
+    const step = (by) => () => {
+      this.offset += by;
+      this.tip = void 0;
+    };
+    const first = calendar?.runs[0]?.day;
+    const button = (icon, name, by, disabled) => b2`<button
+                type="button"
+                class="icon-button"
+                title=${this.text(name)}
+                aria-label=${this.text(name)}
+                ?disabled=${disabled}
+                @click=${step(by)}
+            >
+                <ha-icon icon=${icon}></ha-icon>
+            </button>`;
+    return b2`<div class="look-header">
+            ${this.narrow ? A : b2`<span class="look-disc"><ha-icon icon=${device.icon || DEFAULT_ICON}></ha-icon></span>`}
+            <span class="look-title" title=${device.name}>${device.name}</span>
+            <div class="step">
+                ${button("mdi:chevron-left", "calendar.previous", -1, first === void 0 || first >= from)}
+                <span aria-live="polite">${this.periodText(from, to)}</span>
+                ${button("mdi:chevron-right", "calendar.next", 1, this.offset >= 0)}
+            </div>
+        </div>`;
+  }
+  chooser(open) {
+    const shown = this.shown();
+    const choose = (id) => {
+      this.chosen = id;
+      this.tip = void 0;
+    };
+    if (shown.length < 2) {
+      return A;
+    }
+    if (shown.length > MAX_SEGMENTS) {
+      return b2`<div class="look-pills look-side-scroll" role="group">
+                ${shown.map((device) => this.pill(device.name, device === open, () => choose(device.entry_id)))}
+            </div>`;
+    }
+    const choices = shown.map((device) => ({ value: device.entry_id, name: device.name, icon: device.icon || DEFAULT_ICON }));
+    return segments(choices, open.entry_id, choose);
+  }
+  pill(name, on, act) {
+    return b2`<button type="button" class="look-pill ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} @click=${act}>
+            ${name}
+        </button>`;
+  }
+  /** A run or a day that the popup tells about. */
+  mark(mark, kind, label, style = "", content = A) {
+    const on = this.tip?.mark === mark;
+    return b2`<button
+            type="button"
+            class="mark ${kind} ${on && this.tip.pinned ? "on" : ""}"
+            style=${style}
+            data-mark=${mark}
+            aria-label=${label}
+            aria-describedby=${on ? "tip" : A}
+        >
+            ${content}
+        </button>`;
+  }
+  week(runs, from) {
+    const hours = [0, 6, 12, 18];
+    return b2`<div class="week">
+            ${days(from, from + 7).map((day) => {
+      const parts = runs.flatMap((run) => {
+        const part = partOn(run, day);
+        return part ? [{ run, part }] : [];
+      });
+      return b2`<span class=${day === this.today ? "today" : ""}>${this.dayText(day)}</span>
+                    <div class="hours">
+                        ${parts.map(
+        ({ run, part: [start, end] }) => this.mark(
+          `${day}/${run.id}`,
+          "run",
+          this.when(run),
+          `left: min(${percent(start)}, 100% - var(--dot)); width: max(${percent(end - start)}, var(--dot))`
+        )
+      )}
+                    </div>`;
+    })}
+            <span></span>
+            <div class="axis">
+                ${hours.map(
+      (hour) => b2`<span
+                            >${this.twelve() ? this.format(hour * 60 * MINUTE, { timeZone: "UTC", hour: "numeric", hourCycle: "h12" }) : hour}</span
+                        >`
+    )}
+            </div>
+        </div>`;
+  }
+  month(runs, from, to) {
+    const first = firstWeekday(this.hass.locale?.first_weekday, this.language());
+    const before = (weekdayOf(from) - first + 7) % 7;
+    const byDay = grouped(runs);
+    return b2`<div class="month">
+            ${days(from - before, from - before + 7).map((day) => b2`<span class="weekday">${this.on(day, { weekday: "short" })}</span>`)}
+            ${days(from, to).map((day) => {
+      const own = byDay.get(day) ?? [];
+      return b2`<div
+                    class="day ${day === this.today ? "today" : ""}"
+                    style=${day === from ? `grid-column-start: ${before + 1}` : A}
+                >
+                    <span>${new Date(day * DAY).getUTCDate()}</span>
+                    <div class="dots ${own.length > MAX_LARGE_DOTS ? "many" : ""}">
+                        ${own.length > MAX_DOTS ? this.mark(String(day), "count", this.dayLabel(day, own), "", own.length) : own.map((run) => this.mark(`${day}/${run.id}`, "run", this.when(run)))}
+                    </div>
+                </div>`;
+    })}
+        </div>`;
+  }
+  year(runs, from) {
+    const byDay = grouped(runs);
+    const most = Math.max(...[...byDay.values()].map((own) => own.length), 1);
+    const year = new Date(from * DAY).getUTCFullYear();
+    return b2`<div class="year">
+            ${Array.from({ length: 12 }, (_2, month) => {
+      const [start, end] = [Date.UTC(year, month, 1) / DAY, Date.UTC(year, month + 1, 1) / DAY];
+      return b2`<span style="grid-column-start: 1">${this.on(start, { month: "short" })}</span> ${days(start, end).map(
+        (day) => {
+          const own = byDay.get(day);
+          const strength = own && (most === 1 ? 100 : 35 + 65 * (own.length - 1) / (most - 1));
+          return own ? this.mark(String(day), "square", this.dayLabel(day, own), `--strength: ${strength.toFixed(0)}%`) : b2`<i class="square ${day > this.today ? "coming" : ""}"></i>`;
+        }
+      )}`;
+    })}
+            ${[1, 10, 20, 30].map((day) => b2`<span class="number" style="grid-column-start: ${day + 1}">${day}</span>`)}
+        </div>`;
+  }
+  tiles(runs, [from, to], calendar) {
+    const all = calendar?.runs ?? [];
+    const often = all.length ? rate(runs.length, [from, to], all[0].day, this.today) : void 0;
+    const length = sum(runs.map((run) => run.to - run.from));
+    const energy = sum(runs.map((run) => run.energy));
+    const [costs, waters] = [known(runs, "cost"), known(runs, "water")];
+    const perRun = (value) => this.text("calendar.per_run", { value });
+    const large = (value) => this.number(value, value < 99.95 ? 1 : 0);
+    const tiles = [
+      this.tile(
+        this.text("calendar.runs"),
+        calendar && this.number(runs.length, 0),
+        runs.length && often ? this.text(`calendar.per_${often.per}`, { value: this.number(often.value, 1) }) : void 0
+      ),
+      this.tile(
+        this.text("calendar.length"),
+        runs.length ? `${large(length / (60 * MINUTE))} ${this.text("unit.hour")}` : void 0,
+        runs.length ? perRun(this.duration(length / runs.length)) : void 0
+      ),
+      this.tile(
+        this.text("card.energy"),
+        runs.length ? `${large(energy)} kWh` : void 0,
+        runs.length ? perRun(this.number(energy / runs.length, 2)) : void 0
+      ),
+      // The device's own, not the period's, so that the tiles stay from one period to another.
+      ...known(all, "cost").length ? [
+        this.tile(
+          this.text("card.cost"),
+          costs.length ? this.money(sum(costs), calendar) : void 0,
+          costs.length ? perRun(this.money(sum(costs) / costs.length, calendar)) : void 0
+        )
+      ] : [],
+      ...known(all, "water").length ? [
+        this.tile(
+          this.text("calendar.water"),
+          waters.length ? this.litres(sum(waters)) : void 0,
+          waters.length ? perRun(this.litres(sum(waters) / waters.length)) : void 0
+        )
+      ] : []
+    ];
+    return b2`<div class="fits"><div class="tiles of-${tiles.length}">${tiles}</div></div>`;
+  }
+  /** A tile with what goes around its number, a unit or a currency's sign, in a smaller text. */
+  tile(name, value, detail) {
+    const [, before = "", number = DASH, after = ""] = /^(\P{Nd}*)(.*\p{Nd})(.*)$/u.exec(value ?? "") ?? [];
+    return b2`<div class="tile">
+            <small title=${name}>${name}</small>
+            <b title=${value ?? A}>${before ? b2`<i>${before}</i>` : A}${number}${after ? b2`<i>${after}</i>` : A}</b>
+            <small class="detail" title=${detail ?? A}>${detail ?? DASH}</small>
+        </div>`;
+  }
+  // ---- The popup ----
+  popup(runs, calendar) {
+    const [day, id] = (this.tip?.mark ?? "").split("/");
+    const told = runs.filter((run) => id ? run.id === id : String(run.day) === day);
+    if (!told.length) {
+      return A;
+    }
+    return b2`<div class="look-tip" id="tip" role="tooltip">
+            ${told.length === 1 ? this.oneRun(told[0], calendar) : this.daysRuns(told, calendar)}
+        </div>`;
+  }
+  oneRun(run, calendar) {
+    const row = (name, value) => value ? b2`<tr>
+                      <td>${this.text(name)}</td>
+                      <td>${value}</td>
+                  </tr>` : A;
+    return b2`<b>${this.when(run)}</b>
+            <table>
+                ${row("calendar.program", run.program)} ${row("calendar.length", this.duration(run.to - run.from))}
+                ${row("card.energy", `${this.number(run.energy, 2)} kWh`)}
+                ${row("card.cost", run.cost === null ? void 0 : this.money(run.cost, calendar))}
+                ${row("calendar.water", run.water === null ? void 0 : this.litres(run.water))}
+            </table>`;
+  }
+  daysRuns(runs, calendar) {
+    const costs = known(runs, "cost");
+    const amounts = [
+      `${this.number(sum(runs.map((run) => run.energy)), 1)} kWh`,
+      ...costs.length ? [this.money(sum(costs), calendar)] : []
+    ].join(", ");
+    const earlier = runs.length - LISTED;
+    return b2`<b>${this.dayLabel(runs[0].day, runs)}</b>
+            <table class="list">
+                ${runs.slice(-LISTED).map(
+      (run) => b2`<tr>
+                            <td>${this.times(run)}</td>
+                            <td>${run.program ?? this.duration(run.to - run.from)}</td>
+                            <td>${run.cost === null ? `${this.number(run.energy, 2)} kWh` : this.money(run.cost, calendar)}</td>
+                        </tr>`
+    )}
+            </table>
+            ${earlier > 0 ? b2`<div class="more">${this.text("calendar.earlier", { count: String(earlier) })}</div>` : A}
+            <div class="more">${this.text("calendar.total", { amounts })}</div>`;
+  }
+  /** Over its mark, or under it when there is no room over it, and within the card's sides. */
+  placeTip(card) {
+    const tip = card.querySelector(".look-tip");
+    const mark = [...card.querySelectorAll(".mark")].find((each) => each.dataset.mark === this.tip?.mark);
+    if (!tip || !mark) {
+      return;
+    }
+    tip.style.left = "0";
+    const [box, on] = [card.getBoundingClientRect(), mark.getBoundingClientRect()];
+    const over = on.top - box.top - tip.offsetHeight - TIP.gap;
+    const left = on.left - box.left + on.width / 2 - tip.offsetWidth / 2;
+    tip.style.top = `${over >= TIP.edge ? over : on.bottom - box.top + TIP.gap}px`;
+    tip.style.left = `${Math.max(TIP.edge, Math.min(left, card.clientWidth - tip.offsetWidth - TIP.edge))}px`;
+  }
+  markOf(event) {
+    return event.target.closest(".mark")?.dataset.mark;
+  }
+  point(mark) {
+    if (mark !== this.tip?.mark || this.tip?.pinned) {
+      this.tip = mark ? { mark, pinned: false } : void 0;
+    }
+  }
+  // ---- Texts ----
+  /** A day of the calendar, which is the same whatever the time zone. */
+  on(day, options) {
+    return this.format(day * DAY, { timeZone: "UTC", ...options });
+  }
+  dayText(day) {
+    return this.on(day, { weekday: "short", day: "numeric", month: "numeric" });
+  }
+  dayLabel(day, runs) {
+    const count = runs.length === 1 ? this.text("history.run_count_one") : this.text("history.run_count", { count: String(runs.length) });
+    return `${this.dayText(day)}, ${count}`;
+  }
+  times(run) {
+    return `${this.clock(run.from)}\u2013${this.clock(run.to)}`;
+  }
+  when(run) {
+    return this.text("history.when", { date: this.dayText(run.day), time: this.times(run) });
+  }
+  periodText(from, to) {
+    if (this.period === "year") {
+      return this.on(from, { year: "numeric" });
+    }
+    if (this.period === "week") {
+      const date = (day) => this.on(day, { day: "numeric", month: "numeric" });
+      return `${date(from)}\u2013${date(to - 1)}`;
+    }
+    const year = (day) => new Date(day * DAY).getUTCFullYear();
+    return this.on(from, { month: "long", ...year(from) === year(this.today) ? {} : { year: "numeric" } });
+  }
+  /** A cost with its unit, in hundredths while it is under one of the currency. */
+  money(value, { currency }) {
+    const { factor, unit } = this.smallUnit(currency);
+    if (factor > 1 && Math.abs(value) < 1) {
+      return `${this.amount(value * factor, factor)} ${unit}`;
+    }
+    return new Intl.NumberFormat(this.language(), { style: "currency", currency }).format(value);
+  }
+  static get styles() {
+    return calendarStyles;
+  }
+};
+__decorateClass([
+  r5()
+], RunCalendarCard.prototype, "config", 2);
+__decorateClass([
+  r5()
+], RunCalendarCard.prototype, "names", 2);
+__decorateClass([
+  r5()
+], RunCalendarCard.prototype, "calendars", 2);
+__decorateClass([
+  r5()
+], RunCalendarCard.prototype, "failed", 2);
+__decorateClass([
+  r5()
+], RunCalendarCard.prototype, "today", 2);
+__decorateClass([
+  r5()
+], RunCalendarCard.prototype, "chosen", 2);
+__decorateClass([
+  r5()
+], RunCalendarCard.prototype, "period", 2);
+__decorateClass([
+  r5()
+], RunCalendarCard.prototype, "offset", 2);
+__decorateClass([
+  r5()
+], RunCalendarCard.prototype, "tip", 2);
+__decorateClass([
+  r5()
+], RunCalendarCard.prototype, "narrow", 2);
+function days(from, to) {
+  return Array.from({ length: to - from }, (_2, index) => from + index);
+}
+function percent(minutes) {
+  return `${(minutes / DAY_MINUTES * 100).toFixed(2)}%`;
+}
+function sum(values) {
+  return values.reduce((total, value) => total + value, 0);
+}
+function known(runs, key) {
+  return runs.flatMap((run) => run[key] ?? []);
+}
+function grouped(runs) {
+  const byDay = /* @__PURE__ */ new Map();
+  for (const run of runs) {
+    byDay.set(run.day, [...byDay.get(run.day) ?? [], run]);
+  }
+  return byDay;
+}
+if (!customElements.get("run-calendar-card")) {
+  const registry = window;
+  registry.customCards = registry.customCards ?? [];
+  registry.customCards.push({
+    type: "run-calendar-card",
+    name: translate(browserLanguage(), "calendar.name"),
+    description: translate(browserLanguage(), "calendar.description"),
+    documentationURL: "https://github.com/jesmak/run_cycle_planner#run-calendar-card",
+    preview: true
+  });
+  customElements.define("run-calendar-card", RunCalendarCard);
+}
+
+// src/run-cycle-card.ts
+var TICK_MS2 = 2e4;
+var READ_MS2 = 5 * MINUTE;
+var GATHER_MS = 200;
+var NARROW_PX2 = 400;
 var MENU = { side: 12, top: 66, rest: 78 };
 var LINE_OPTIONS = ["layout", "grid_options", "layout_options"];
-var DEFAULT_ICON = "mdi:progress-clock";
-var DASH = "\u2013";
-var HUNDREDTHS = { EUR: "", USD: "\xA2", GBP: "p", SEK: "\xF6re", NOK: "\xF8re", DKK: "\xF8re" };
+var DEFAULT_ICON2 = "mdi:progress-clock";
+var DASH2 = "\u2013";
 var FOLLOWED = ["running", "program", "run_count", "cheapest_start", "cheapest_cost", "run_end"];
-var RunCycleCard = class extends i4 {
+var RunCycleCard = class extends PlannerCard {
   constructor() {
     super();
     this.devices = /* @__PURE__ */ new Map();
@@ -3020,10 +4229,6 @@ var RunCycleCard = class extends i4 {
         dialog.close();
       }
     };
-    // ---- Texts ----
-    this.formats = /* @__PURE__ */ new Map();
-    this.numbers = /* @__PURE__ */ new Map();
-    this.clocks = /* @__PURE__ */ new Map();
     new SideScroll(this, () => this.renderRoot?.querySelectorAll(".look-side-scroll") ?? []);
   }
   static getConfigElement() {
@@ -3075,7 +4280,7 @@ var RunCycleCard = class extends i4 {
   // ---- The card's life ----
   connectedCallback() {
     super.connectedCallback();
-    this.timer = window.setInterval(() => this.tick(), TICK_MS);
+    this.timer = window.setInterval(() => this.tick(), TICK_MS2);
     if (this.hasUpdated) {
       this.now = Date.now();
       void this.readNames();
@@ -3099,7 +4304,7 @@ var RunCycleCard = class extends i4 {
     if (!this.drag) {
       this.now = Date.now();
     }
-    if (this.failed || !this.open() || this.now - this.namesAt >= READ_MS) {
+    if (this.failed || !this.open() || this.now - this.namesAt >= READ_MS2) {
       void this.readNames();
       return;
     }
@@ -3155,7 +4360,7 @@ var RunCycleCard = class extends i4 {
   measure() {
     const card = this.renderRoot.querySelector("ha-card");
     if (card?.offsetWidth) {
-      this.narrow = card.offsetWidth < NARROW_PX;
+      this.narrow = card.offsetWidth < NARROW_PX2;
       fitSegments(this.renderRoot);
       const fit = this.isLine() ? measureLine(card, this.lineFit) : this.lineFit;
       if (fit.rest !== this.lineFit.rest) {
@@ -3195,21 +4400,20 @@ var RunCycleCard = class extends i4 {
         return;
       }
       const before = this.devices.get(id);
-      const hundredth = HUNDREDTHS[data.currency];
-      const factor = hundredth === void 0 ? 1 : 100;
+      const { factor, unit } = this.smallUnit(data.currency);
       this.devices = new Map(this.devices).set(id, {
         ...data,
         readAt: Date.now(),
         priceMap: new Map(data.prices.map(([slot, price]) => [Date.parse(slot), price * factor])),
         rangeList: data.ranges.map(([from, to]) => [Date.parse(from), Date.parse(to)]),
         factor,
-        unit: hundredth === void 0 ? data.currency : hundredth || this.text("unit.cent")
+        unit
       });
       if (this.dialog === "history" && id === this.open()?.entry_id && before?.runs !== data.runs) {
         void this.readHistory();
       }
     } catch {
-      this.namesAt = Date.now() - READ_MS;
+      this.namesAt = Date.now() - READ_MS2;
     }
   }
   async readHistory() {
@@ -3238,20 +4442,20 @@ var RunCycleCard = class extends i4 {
   outlook(device) {
     const { now } = this;
     const program = device.programs.find(({ id }) => id === device.program);
-    const known = knownUntil(device.priceMap, now);
+    const known2 = knownUntil(device.priceMap, now);
     const length = (program?.curve.length ?? 0) * MINUTE;
-    const plan = planRange(length, now, known, device.rangeList, this.ranges.get(device.entry_id));
+    const plan = planRange(length, now, known2, device.rangeList, this.ranges.get(device.entry_id));
     if (!program) {
-      return { range: plan.range, known };
+      return { range: plan.range, known: known2 };
     }
     const cost = (start2) => curveCost(program.curve, start2, device.priceMap);
     const cheapest = plan.problem ? void 0 : cheapestStart(program.curve, plan.range, device.priceMap);
     if (cheapest === void 0) {
-      return { ...plan, problem: plan.problem ?? "prices", program, known };
+      return { ...plan, problem: plan.problem ?? "prices", program, known: known2 };
     }
     const picked = this.picked(device.entry_id);
     const start = picked === void 0 ? cheapest : heldStart(picked, length, plan.range);
-    return { ...plan, program, known, cheapest, start, cost: cost(start), costNow: cost(now) };
+    return { ...plan, program, known: known2, cheapest, start, cost: cost(start), costNow: cost(now) };
   }
   /** The start picked by hand, until its quarter has passed. Then the cheapest start counts again. */
   picked(id) {
@@ -3286,7 +4490,7 @@ var RunCycleCard = class extends i4 {
     const line2 = this.isLine();
     const kind = line2 ? "line" : this.narrow ? "look-dims narrow" : "look-dims";
     return b2`<ha-card class=${kind} style="height: ${this.height()}px">
-            ${name ? line2 ? this.line(name) : this.whole(name) : this.names || this.failed ? b2`${line2 ? A : this.ownHeader()} ${this.trouble(line2)}` : A}
+            ${name ? line2 ? this.line(name) : this.whole(name) : this.names || this.failed ? b2`${line2 ? A : this.ownHeader()} ${this.trouble(this.names, this.config.devices ?? [], line2)}` : A}
             ${line2 ? b2`<dialog
                           class="look-dialog whole"
                           aria-label=${name?.name ?? A}
@@ -3294,18 +4498,6 @@ var RunCycleCard = class extends i4 {
                           @click=${this.besideDialog}
                       ></dialog>` : A}
         </ha-card>`;
-  }
-  /** Why there is no device to show. */
-  trouble(beside) {
-    if (!this.names) {
-      return problem("unavailable", this.text("common.unavailable"), { beside });
-    }
-    const ids = this.config?.devices ?? [];
-    if (ids.length) {
-      const text = ids.length === 1 ? this.text("common.missing_one") : this.text("common.missing_other", { count: String(ids.length) });
-      return problem("missing", text, { ids, beside });
-    }
-    return problem("setup", this.text(this.names.length ? "common.none_shown" : "common.no_devices"), { beside });
   }
   /** The title the configuration itself has, empty for none, or undefined for the device's name. */
   ownTitle() {
@@ -3328,7 +4520,7 @@ var RunCycleCard = class extends i4 {
     const device = this.devices.get(name.entry_id);
     const shown = this.shown();
     const selector = selectorOf(this.config, shown.length);
-    const choices = shown.map((each) => ({ value: each.entry_id, name: each.name, icon: each.icon || DEFAULT_ICON }));
+    const choices = shown.map((each) => ({ value: each.entry_id, name: each.name, icon: each.icon || DEFAULT_ICON2 }));
     return b2`
             ${this.header(name, device, selector === "menu")}
             ${selector === "segments" ? segments(choices, name.entry_id, (id) => this.choose(id)) : A}
@@ -3342,14 +4534,14 @@ var RunCycleCard = class extends i4 {
   }
   disc(device) {
     return b2`<span class="look-disc ${this.devices.get(device.entry_id)?.run ? "running" : ""}"
-            ><ha-icon icon=${device.icon || DEFAULT_ICON}></ha-icon
+            ><ha-icon icon=${device.icon || DEFAULT_ICON2}></ha-icon
         ></span>`;
   }
   header(name, device, menu) {
     const own = this.ownTitle();
     const title = own ?? name.name;
     const program = device && (device.run ? this.programOf(device, device.run) : device.programs.find(({ id }) => id === device.program));
-    const energy = program && program.curve.reduce((sum, part) => sum + part, 0) / 1e3;
+    const energy = program && program.curve.reduce((sum2, part) => sum2 + part, 0) / 1e3;
     const about = program ? `${this.duration(program.curve.length * MINUTE)}, ${this.number(energy, 1)} kWh` : device?.run?.program_name ?? "";
     const sub = [own ? name.name : "", about].filter(Boolean).join(", ");
     const opens = b2`<span class="opens"><ha-icon icon="mdi:chevron-down"></ha-icon></span>`;
@@ -3382,11 +4574,6 @@ var RunCycleCard = class extends i4 {
             <ha-state-icon .hass=${this.hass} .stateObj=${state}></ha-state-icon>
         </button>`;
   }
-  iconButton(icon, label, act, kind = "") {
-    return b2`<button type="button" class="icon-button ${kind}" title=${label} aria-label=${label} @click=${act}>
-            <ha-icon icon=${icon}></ha-icon>
-        </button>`;
-  }
   pills(device) {
     return b2`<div class="look-pills look-side-scroll">
             ${device.programs.map(
@@ -3410,7 +4597,7 @@ var RunCycleCard = class extends i4 {
   }
   tile(name, value, unit) {
     return b2`<div class="tile">
-            <small title=${name}>${name}</small><b>${value ?? DASH}${value === void 0 ? A : b2` <i>${unit}</i>`}</b>
+            <small title=${name}>${name}</small><b>${value ?? DASH2}${value === void 0 ? A : b2` <i>${unit}</i>`}</b>
         </div>`;
   }
   resting(device) {
@@ -3447,7 +4634,7 @@ var RunCycleCard = class extends i4 {
       this.text("card.ready_at", { time: this.clock(start + program.curve.length * MINUTE) })
     ].map(together).join(", ");
     const saved = cost === void 0 || costNow === void 0 ? void 0 : costNow - cost;
-    const amount = (value) => value === void 0 ? void 0 : this.amount(value, device);
+    const amount = (value) => value === void 0 ? void 0 : this.amount(value, device.factor);
     return b2`${this.banner(
       "",
       "mdi:clock-start",
@@ -3460,7 +4647,7 @@ var RunCycleCard = class extends i4 {
             <div class="tiles">
                 ${this.tile(this.text("card.cost"), amount(cost), device.unit)}
                 ${this.tile(this.text("card.cost_now"), amount(costNow), device.unit)}
-                ${this.tile(this.text((saved ?? 0) < -1e-9 ? "card.extra" : "card.saving"), saved === void 0 ? void 0 : this.amount(Math.abs(saved), device), device.unit)}
+                ${this.tile(this.text((saved ?? 0) < -1e-9 ? "card.extra" : "card.saving"), saved === void 0 ? void 0 : this.amount(Math.abs(saved), device.factor), device.unit)}
             </div>`;
   }
   /** The tiles' place, when there is nothing to tell or to do. */
@@ -3473,7 +4660,7 @@ var RunCycleCard = class extends i4 {
         </button>`;
   }
   /** Why there is no start, with what the user can do about it. */
-  issue(device, { problem: why, program, range, known, next, stretch, all }) {
+  issue(device, { problem: why, program, range, known: known2, next, stretch, all }) {
     const { now } = this;
     const set = (name, to) => to ? this.button(this.text(name), `${this.clock(to[0])}\u2013${this.clock(to[1])}`, () => {
       this.ranges = new Map(this.ranges).set(device.entry_id, to);
@@ -3487,7 +4674,7 @@ var RunCycleCard = class extends i4 {
       })
     ] : [
       this.text("card.no_prices"),
-      known > now ? this.text("card.no_prices_detail", { time: this.clock(known) }) : this.text("card.no_prices_at_all")
+      known2 > now ? this.text("card.no_prices_detail", { time: this.clock(known2) }) : this.text("card.no_prices_at_all")
     ];
     const tomorrow = next !== void 0 && this.date(next[0]) !== this.date(now);
     return b2`${this.banner("issue", "mdi:alert-outline", title, detail)}
@@ -3532,8 +4719,8 @@ var RunCycleCard = class extends i4 {
       power && !this.narrow ? b2`<span class="power">${power}</span>` : A
     )}
                 <div class="tiles">
-                    ${this.tile(this.text("card.so_far"), cost === void 0 ? void 0 : this.amount(cost, device), device.unit)}
-                    ${this.tile(this.text("card.whole_run"), whole === void 0 ? void 0 : this.amount(whole, device), device.unit)}
+                    ${this.tile(this.text("card.so_far"), cost === void 0 ? void 0 : this.amount(cost, device.factor), device.unit)}
+                    ${this.tile(this.text("card.whole_run"), whole === void 0 ? void 0 : this.amount(whole, device.factor), device.unit)}
                     ${this.tile(this.text("card.energy"), this.number(run.energy, run.energy < 10 ? 2 : 1), "kWh")}
                 </div>
             </div>
@@ -3592,16 +4779,16 @@ var RunCycleCard = class extends i4 {
         </div>`;
   }
   /** The range from now to the last known price: two handles, and the part between them, which moves the whole range. */
-  slider(device, { range, known }) {
+  slider(device, { range, known: known2 }) {
     const { now } = this;
-    if (known - now < SLOT) {
+    if (known2 - now < SLOT) {
       return b2`<div class="range"><div class="track"></div></div>`;
     }
     const [from, to] = this.drag?.dragged ?? range;
     const scale = this.scaleOf(device);
-    const share = (at) => (at - now) / (known - now) * 100;
+    const share = (at) => (at - now) / (known2 - now) * 100;
     const name = (at) => at <= now ? this.text("card.now") : this.clock(at);
-    const gradient = track([from, to], [now, known], device.priceMap, (price) => priceColor(price, scale));
+    const gradient = track([from, to], [now, known2], device.priceMap, (price) => priceColor(price, scale));
     const thumb = (part, at) => b2`<div
                 class="thumb"
                 data-part=${part}
@@ -3609,16 +4796,16 @@ var RunCycleCard = class extends i4 {
                 tabindex="0"
                 aria-label=${this.text(`card.range_${part}`)}
                 aria-valuemin=${now}
-                aria-valuemax=${known}
+                aria-valuemax=${known2}
                 aria-valuenow=${at}
                 aria-valuetext=${name(at)}
                 style="left: ${share(at)}%"
-                @keydown=${(event) => this.key(event, (by) => this.setRange(this.moved(part, range, by * SLOT, known, this.length(device))))}
+                @keydown=${(event) => this.key(event, (by) => this.setRange(this.moved(part, range, by * SLOT, known2, this.length(device))))}
             ></div>`;
     const label = (at, text) => b2`<span class=${at < 8 ? "first" : at > 92 ? "last" : ""} style=${at < 8 || at > 92 ? "" : `left: ${at}%`}>${text}</span>`;
     return b2`<div
             class="range"
-            @pointerdown=${(event) => this.grab(event, "window", [now, known])}
+            @pointerdown=${(event) => this.grab(event, "window", [now, known2])}
             @pointermove=${this.move}
             @pointerup=${this.drop}
             @pointercancel=${this.cancel}
@@ -3653,7 +4840,7 @@ var RunCycleCard = class extends i4 {
     }
   }
   /** The range with a handle, or all of it, moved that far, in quarters and never shorter than the program. */
-  moved(part, [from, to], by, known, length) {
+  moved(part, [from, to], by, known2, length) {
     const { now } = this;
     const quarter = (at) => Math.round(at / SLOT) * SLOT;
     const least = Math.max(length, SLOT);
@@ -3661,9 +4848,9 @@ var RunCycleCard = class extends i4 {
       return [clamp(quarter(from + by), now, Math.max(now, to - least)), to];
     }
     if (part === "to") {
-      return [from, clamp(quarter(to + by), Math.min(known, from + least), known)];
+      return [from, clamp(quarter(to + by), Math.min(known2, from + least), known2)];
     }
-    const shift = clamp(quarter(from + by) - from, now - from, known - to);
+    const shift = clamp(quarter(from + by) - from, now - from, known2 - to);
     return [from + shift, to + shift];
   }
   grab(event, part, [first, last]) {
@@ -3676,14 +4863,14 @@ var RunCycleCard = class extends i4 {
     const scale = (last - first) / box.width;
     const at = first + (event.clientX - box.left) * scale;
     const outlook = this.outlook(device);
-    const { range, known } = outlook;
+    const { range, known: known2 } = outlook;
     const length = this.length(device);
     const grabbed = event.target.dataset.part;
     const taken = part === "start" ? part : grabbed ?? (Math.abs(at - range[0]) < Math.abs(at - range[1]) ? "from" : "to");
     const current = outlook.start ?? range[0];
     const start = at >= current && at <= current + length ? current : at - length / 2;
     element.setPointerCapture(event.pointerId);
-    this.drag = { part: taken, x: event.clientX, scale, range, start, known, length, before: this.starts.get(device.entry_id) };
+    this.drag = { part: taken, x: event.clientX, scale, range, start, known: known2, length, before: this.starts.get(device.entry_id) };
     if (taken === "start") {
       if (start !== current) {
         this.setStart(start);
@@ -3736,7 +4923,7 @@ var RunCycleCard = class extends i4 {
     if (start === void 0) {
       return device.priced ? { ...common, main: this.text("row.choose_time"), warns: true, small: this.text(`row.${why ?? "prices"}`) } : { ...common, main: "", warns: false, small: this.text("row.prices") };
     }
-    const amount = (value) => value === void 0 ? DASH : this.amount(value, device);
+    const amount = (value) => value === void 0 ? DASH2 : this.amount(value, device.factor);
     return {
       ...common,
       main: start - now < MINUTE ? this.text("row.now") : this.text("row.at", { time: this.clock(start) }),
@@ -3767,7 +4954,7 @@ var RunCycleCard = class extends i4 {
       }
     }}
         >
-            <span class="look-disc"><ha-icon icon=${name.icon || DEFAULT_ICON}></ha-icon></span>
+            <span class="look-disc"><ha-icon icon=${name.icon || DEFAULT_ICON2}></ha-icon></span>
             <span class="look-line-main">${own || name.name}</span>
             ${lineRest(parts, this.lineFit)}
         </div>`;
@@ -3794,9 +4981,9 @@ var RunCycleCard = class extends i4 {
     const when = soon ? { long: this.text("row.start_now"), short: this.text("row.now") } : { long: this.text("row.at", { time }), short: time };
     const parts = [{ ...when, icon: "mdi:clock-start" }];
     if (cost !== void 0) {
-      parts.push({ long: `${this.amount(cost, device)} ${device.unit}`, tone: "cost" });
+      parts.push({ long: `${this.amount(cost, device.factor)} ${device.unit}`, tone: "cost" });
     }
-    const energy = program.curve.reduce((sum, part) => sum + part, 0) / 1e3;
+    const energy = program.curve.reduce((sum2, part) => sum2 + part, 0) / 1e3;
     const color = cost === void 0 || !energy ? void 0 : priceColor(cost / energy, this.scaleOf(device));
     return { parts, state: soon ? "best" : "waits", color };
   }
@@ -3907,7 +5094,7 @@ var RunCycleCard = class extends i4 {
       time: this.clock(start)
     });
     const about = [when, this.duration(Date.parse(run.end) - start), ...run.ignored ? [this.text("history.ignored")] : []].join(", ");
-    const cost = run.cost === null || !device ? "" : `${this.amount(run.cost * device.factor, device)} ${device.unit}`;
+    const cost = run.cost === null || !device ? "" : `${this.amount(run.cost * device.factor, device.factor)} ${device.unit}`;
     const energy = `${this.number(run.energy, 2)} kWh`;
     const change = (changes) => this.change("change_run", { run_id: run.id, ...changes });
     return b2`<div class="item ${run.ignored ? "ignored" : ""}">
@@ -3959,7 +5146,7 @@ var RunCycleCard = class extends i4 {
       const curve = device?.programs.find((program) => program.id === id)?.curve ?? [];
       const count = runs === 1 ? this.text("history.run_count_one") : this.text("history.run_count", { count: String(runs) });
       const about = [...curve.length ? [this.duration(curve.length * MINUTE)] : [], count].join(", ");
-      const energy = curve.length ? `${this.number(curve.reduce((sum, part) => sum + part, 0) / 1e3, 2)} kWh` : "";
+      const energy = curve.length ? `${this.number(curve.reduce((sum2, part) => sum2 + part, 0) / 1e3, 2)} kWh` : "";
       return b2`<div class="item">
                 <button type="button" class="row" aria-expanded=${open ? "true" : "false"} @click=${() => this.edit(id)}>
                     <span class="row-text"><b title=${name}>${name}</b><small>${about}</small></span>
@@ -4032,57 +5219,7 @@ var RunCycleCard = class extends i4 {
       this.wrong = error?.code === "name_in_use" ? "name_in_use" : "failed";
     }
   }
-  /** Formatters are kept, as making one is slow and a chart needs many times each time it is drawn. */
-  format(at, options, language = this.language()) {
-    const key = JSON.stringify([language, this.hass?.config?.time_zone, options]);
-    let format = this.formats.get(key);
-    if (!format) {
-      format = new Intl.DateTimeFormat(language, { timeZone: this.hass?.config?.time_zone, ...options });
-      this.formats.set(key, format);
-    }
-    return format.format(at);
-  }
-  clock(at) {
-    return this.format(at, { hour: "numeric", minute: "2-digit", hourCycle: this.twelve() ? "h12" : "h23" });
-  }
-  /** Whether the clock has 12 hours: the user's choice, or the language's or the system's own. */
-  twelve() {
-    const chosen = this.hass?.locale?.time_format;
-    const language = chosen === "system" ? void 0 : this.language();
-    if (chosen === "12" || chosen === "24") {
-      return chosen === "12";
-    }
-    let twelve = this.clocks.get(language);
-    if (twelve === void 0) {
-      twelve = !!new Intl.DateTimeFormat(language, { hour: "numeric" }).resolvedOptions().hour12;
-      this.clocks.set(language, twelve);
-    }
-    return twelve;
-  }
-  date(at) {
-    return this.format(at, { year: "numeric", month: "2-digit", day: "2-digit" }, "en-CA");
-  }
-  minuteOfDay(at) {
-    const [hours, minutes] = this.format(at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, "en-GB").split(":").map(Number);
-    return hours * 60 + minutes;
-  }
-  duration(length) {
-    const total = Math.max(Math.round(length / MINUTE), 0);
-    const [hours, minutes] = [Math.floor(total / 60), total % 60];
-    return [
-      ...hours ? [`${hours} ${this.text("unit.hour")}`] : [],
-      ...minutes || !hours ? [`${minutes} ${this.text("unit.minute")}`] : []
-    ].join(" ");
-  }
-  number(value, digits) {
-    const key = `${this.language()} ${digits}`;
-    let format = this.numbers.get(key);
-    if (!format) {
-      format = new Intl.NumberFormat(this.language(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
-      this.numbers.set(key, format);
-    }
-    return format.format(value);
-  }
+  // ---- Texts ----
   /** An entity's state as Home Assistant shows it, when it has one. */
   stateOf(id) {
     const entity = this.hass.states[id];
@@ -4094,29 +5231,10 @@ var RunCycleCard = class extends i4 {
     const { state, attributes } = this.hass.states[device.power] ?? { state: "", attributes: {} };
     return shown !== void 0 && attributes.unit_of_measurement === "W" ? `${this.number(Number(state), 0)} W` : shown;
   }
-  litres(value) {
-    return `${this.number(value, 0)} ${this.text("unit.litre")}`;
-  }
-  /** A cost without its unit, in hundredths to the nearest one unless it is small, and in whole currency to two decimals. */
-  amount(value, device) {
-    return this.number(value, device.factor === 1 ? 2 : Math.abs(value) < 9.95 ? 1 : 0);
-  }
-  language() {
-    return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
-  }
-  text(key, values = {}) {
-    return Object.entries(values).reduce(
-      (text, [name, value]) => text.replace(`{${name}}`, () => value),
-      translate(this.language(), key)
-    );
-  }
   static get styles() {
     return cardStyles;
   }
 };
-__decorateClass([
-  n4({ attribute: false })
-], RunCycleCard.prototype, "hass", 2);
 __decorateClass([
   r5()
 ], RunCycleCard.prototype, "config", 2);

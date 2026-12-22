@@ -1,4 +1,4 @@
-"""The websocket commands the card reads what isn't in the entities with, and edits the runs and the programs with."""
+"""The websocket commands the cards read what isn't in the entities with, and edits the runs and the programs with."""
 
 from collections import Counter
 from collections.abc import Callable
@@ -7,6 +7,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
@@ -17,7 +18,16 @@ from .controller import Controller
 @callback
 def async_register(hass: HomeAssistant) -> None:
     """Register the commands."""
-    for command in (ws_devices, ws_device, ws_runs, ws_change_run, ws_remove_run, ws_rename_program, ws_remove_program):
+    for command in (
+        ws_devices,
+        ws_device,
+        ws_runs,
+        ws_calendar,
+        ws_change_run,
+        ws_remove_run,
+        ws_rename_program,
+        ws_remove_program,
+    ):
         websocket_api.async_register_command(hass, command)
 
 
@@ -34,12 +44,12 @@ def _device(controller: Controller) -> dict[str, str | None]:
     return {"entry_id": entry.entry_id, "name": entry.title, "icon": entry.options.get(CONF_ICON)}
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/devices"})
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/devices", vol.Optional("unplanned", default=False): bool})
 @callback
 def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Send the devices that are planned, which are the ones the card can show."""
+    """Send the devices that are planned, or all of them, as those that only record their runs have a calendar too."""
     controllers = [entry.runtime_data for entry in hass.config_entries.async_loaded_entries(DOMAIN)]
-    connection.send_result(msg["id"], [_device(controller) for controller in controllers if controller.planning])
+    connection.send_result(msg["id"], [_device(controller) for controller in controllers if controller.planning or msg["unplanned"]])
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/device", vol.Required("entry_id"): str})
@@ -108,6 +118,29 @@ def ws_runs(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg
             if program in controller.programs
         ]
         connection.send_result(msg["id"], {"runs": runs, "programs": programs})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/calendar", vol.Required("entry_id"): str})
+@callback
+def ws_calendar(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Send all of a device's runs, the oldest first, without their curves. Costs are in the currency."""
+    if (controller := _controller(hass, connection, msg)) is None:
+        return
+    names = controller.names
+    count = er.async_get(hass).async_get_entity_id(Platform.SENSOR, DOMAIN, f"{controller.entry.entry_id}_run_count")
+    runs = [
+        {
+            "id": run.id,
+            "start": run.start.isoformat(),
+            "end": run.end.isoformat(),
+            "energy": run.energy,
+            "cost": run.cost,
+            "program": names.get(run.program, run.program) if run.program else None,
+            "water": run.water,
+        }
+        for run in controller.runs
+    ]
+    connection.send_result(msg["id"], {"currency": hass.config.currency, "run_count": count, "runs": runs})
 
 
 def _change(connection: websocket_api.ActiveConnection, msg: dict[str, Any], change: Callable[[], None]) -> None:

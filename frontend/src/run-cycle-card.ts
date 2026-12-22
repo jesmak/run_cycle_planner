@@ -1,9 +1,10 @@
 /** A dashboard card for devices that run in cycles: when starting one is cheapest, how its run goes, and its past runs. */
-import { LitElement, html, nothing } from "lit";
+import { html, nothing } from "lit";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
-import { property, state } from "lit/decorators.js";
+import { state } from "lit/decorators.js";
 
 import { chart, smallCurve, track } from "./chart";
+import { PlannerCard } from "./card-base";
 import { CARD_VERSION, DOMAIN } from "./const";
 import "./editor";
 import type { HomeAssistant } from "./hass";
@@ -27,6 +28,7 @@ import {
     slotOf,
 } from "./plan";
 import type { PriceScale, RangePlan, Range } from "./plan";
+import "./run-calendar-card";
 import { SideScroll } from "./side-scroll";
 import { cardStyles } from "./styles";
 import { CHART_ROWS, LAYOUTS, SELECTORS, cardHeight, listHeight, selectorOf } from "./types";
@@ -45,8 +47,6 @@ const MENU = { side: 12, top: 66, rest: 78 };
 const LINE_OPTIONS = ["layout", "grid_options", "layout_options"];
 const DEFAULT_ICON = "mdi:progress-clock";
 const DASH = "–";
-/** What a hundredth of a currency is called. A currency that isn't here is shown whole. */
-const HUNDREDTHS: Record<string, string> = { EUR: "", USD: "¢", GBP: "p", SEK: "öre", NOK: "øre", DKK: "øre" };
 /** The entities whose change means that there is something new to read. */
 const FOLLOWED = ["running", "program", "run_count", "cheapest_start", "cheapest_cost", "run_end"];
 
@@ -85,8 +85,7 @@ interface Drag {
     before?: number;
 }
 
-export class RunCycleCard extends LitElement {
-    @property({ attribute: false }) public hass?: HomeAssistant;
+export class RunCycleCard extends PlannerCard {
     @state() private config?: RunCycleCardConfig;
     @state() private names?: DeviceName[];
     @state() private devices = new Map<string, Device>();
@@ -324,15 +323,14 @@ export class RunCycleCard extends LitElement {
                 return;
             }
             const before = this.devices.get(id);
-            const hundredth = HUNDREDTHS[data.currency];
-            const factor = hundredth === undefined ? 1 : 100;
+            const { factor, unit } = this.smallUnit(data.currency);
             this.devices = new Map(this.devices).set(id, {
                 ...data,
                 readAt: Date.now(),
                 priceMap: new Map(data.prices.map(([slot, price]) => [Date.parse(slot), price * factor])),
                 rangeList: data.ranges.map(([from, to]) => [Date.parse(from), Date.parse(to)]),
                 factor,
-                unit: hundredth === undefined ? data.currency : hundredth || this.text("unit.cent"),
+                unit,
             });
             if (this.dialog === "history" && id === this.open()?.entry_id && before?.runs !== data.runs) {
                 void this.readHistory();
@@ -436,7 +434,7 @@ export class RunCycleCard extends LitElement {
                         ? this.line(name)
                         : this.whole(name)
                     : this.names || this.failed
-                      ? html`${line ? nothing : this.ownHeader()} ${this.trouble(line)}`
+                      ? html`${line ? nothing : this.ownHeader()} ${this.trouble(this.names, this.config.devices ?? [], line)}`
                       : nothing
             }
             ${
@@ -450,20 +448,6 @@ export class RunCycleCard extends LitElement {
                     : nothing
             }
         </ha-card>`;
-    }
-
-    /** Why there is no device to show. */
-    private trouble(beside: boolean): TemplateResult {
-        if (!this.names) {
-            return problem("unavailable", this.text("common.unavailable"), { beside });
-        }
-        const ids = this.config?.devices ?? [];
-        if (ids.length) {
-            const text =
-                ids.length === 1 ? this.text("common.missing_one") : this.text("common.missing_other", { count: String(ids.length) });
-            return problem("missing", text, { ids, beside });
-        }
-        return problem("setup", this.text(this.names.length ? "common.none_shown" : "common.no_devices"), { beside });
     }
 
     /** The title the configuration itself has, empty for none, or undefined for the device's name. */
@@ -564,12 +548,6 @@ export class RunCycleCard extends LitElement {
         </button>`;
     }
 
-    private iconButton(icon: string, label: string, act: () => void, kind = ""): TemplateResult {
-        return html`<button type="button" class="icon-button ${kind}" title=${label} aria-label=${label} @click=${act}>
-            <ha-icon icon=${icon}></ha-icon>
-        </button>`;
-    }
-
     private pills(device: Device): TemplateResult {
         return html`<div class="look-pills look-side-scroll">
             ${device.programs.map(
@@ -637,7 +615,7 @@ export class RunCycleCard extends LitElement {
             .map(together)
             .join(", ");
         const saved = cost === undefined || costNow === undefined ? undefined : costNow - cost;
-        const amount = (value: number | undefined) => (value === undefined ? undefined : this.amount(value, device));
+        const amount = (value: number | undefined) => (value === undefined ? undefined : this.amount(value, device.factor));
         return html`${this.banner(
                 "",
                 "mdi:clock-start",
@@ -652,7 +630,7 @@ export class RunCycleCard extends LitElement {
             <div class="tiles">
                 ${this.tile(this.text("card.cost"), amount(cost), device.unit)}
                 ${this.tile(this.text("card.cost_now"), amount(costNow), device.unit)}
-                ${this.tile(this.text((saved ?? 0) < -1e-9 ? "card.extra" : "card.saving"), saved === undefined ? undefined : this.amount(Math.abs(saved), device), device.unit)}
+                ${this.tile(this.text((saved ?? 0) < -1e-9 ? "card.extra" : "card.saving"), saved === undefined ? undefined : this.amount(Math.abs(saved), device.factor), device.unit)}
             </div>`;
     }
 
@@ -748,8 +726,8 @@ export class RunCycleCard extends LitElement {
                     power && !this.narrow ? html`<span class="power">${power}</span>` : nothing,
                 )}
                 <div class="tiles">
-                    ${this.tile(this.text("card.so_far"), cost === undefined ? undefined : this.amount(cost, device), device.unit)}
-                    ${this.tile(this.text("card.whole_run"), whole === undefined ? undefined : this.amount(whole, device), device.unit)}
+                    ${this.tile(this.text("card.so_far"), cost === undefined ? undefined : this.amount(cost, device.factor), device.unit)}
+                    ${this.tile(this.text("card.whole_run"), whole === undefined ? undefined : this.amount(whole, device.factor), device.unit)}
                     ${this.tile(this.text("card.energy"), this.number(run.energy, run.energy < 10 ? 2 : 1), "kWh")}
                 </div>
             </div>
@@ -1028,7 +1006,7 @@ export class RunCycleCard extends LitElement {
                 ? { ...common, main: this.text("row.choose_time"), warns: true, small: this.text(`row.${why ?? "prices"}`) }
                 : { ...common, main: "", warns: false, small: this.text("row.prices") };
         }
-        const amount = (value?: number) => (value === undefined ? DASH : this.amount(value, device));
+        const amount = (value?: number) => (value === undefined ? DASH : this.amount(value, device.factor));
         return {
             ...common,
             main: start - now < MINUTE ? this.text("row.now") : this.text("row.at", { time: this.clock(start) }),
@@ -1097,7 +1075,7 @@ export class RunCycleCard extends LitElement {
             : { long: this.text("row.at", { time }), short: time };
         const parts: LinePart[] = [{ ...when, icon: "mdi:clock-start" }];
         if (cost !== undefined) {
-            parts.push({ long: `${this.amount(cost, device)} ${device.unit}`, tone: "cost" });
+            parts.push({ long: `${this.amount(cost, device.factor)} ${device.unit}`, tone: "cost" });
         }
         const energy = program.curve.reduce((sum, part) => sum + part, 0) / 1000;
         const color = cost === undefined || !energy ? undefined : priceColor(cost / energy, this.scaleOf(device));
@@ -1302,7 +1280,7 @@ export class RunCycleCard extends LitElement {
             time: this.clock(start),
         });
         const about = [when, this.duration(Date.parse(run.end) - start), ...(run.ignored ? [this.text("history.ignored")] : [])].join(", ");
-        const cost = run.cost === null || !device ? "" : `${this.amount(run.cost * device.factor, device)} ${device.unit}`;
+        const cost = run.cost === null || !device ? "" : `${this.amount(run.cost * device.factor, device.factor)} ${device.unit}`;
         const energy = `${this.number(run.energy, 2)} kWh`;
         const change = (changes: Record<string, unknown>) => this.change("change_run", { run_id: run.id, ...changes });
         return html`<div class="item ${run.ignored ? "ignored" : ""}">
@@ -1455,68 +1433,6 @@ export class RunCycleCard extends LitElement {
 
     // ---- Texts ----
 
-    private readonly formats = new Map<string, Intl.DateTimeFormat>();
-    private readonly numbers = new Map<string, Intl.NumberFormat>();
-    private readonly clocks = new Map<string | undefined, boolean>();
-
-    /** Formatters are kept, as making one is slow and a chart needs many times each time it is drawn. */
-    private format(at: number, options: Intl.DateTimeFormatOptions, language = this.language()): string {
-        const key = JSON.stringify([language, this.hass?.config?.time_zone, options]);
-        let format = this.formats.get(key);
-        if (!format) {
-            format = new Intl.DateTimeFormat(language, { timeZone: this.hass?.config?.time_zone, ...options });
-            this.formats.set(key, format);
-        }
-        return format.format(at);
-    }
-
-    private clock(at: number): string {
-        return this.format(at, { hour: "numeric", minute: "2-digit", hourCycle: this.twelve() ? "h12" : "h23" });
-    }
-
-    /** Whether the clock has 12 hours: the user's choice, or the language's or the system's own. */
-    private twelve(): boolean {
-        const chosen = this.hass?.locale?.time_format;
-        const language = chosen === "system" ? undefined : this.language();
-        if (chosen === "12" || chosen === "24") {
-            return chosen === "12";
-        }
-        let twelve = this.clocks.get(language);
-        if (twelve === undefined) {
-            twelve = !!new Intl.DateTimeFormat(language, { hour: "numeric" }).resolvedOptions().hour12;
-            this.clocks.set(language, twelve);
-        }
-        return twelve;
-    }
-
-    private date(at: number): string {
-        return this.format(at, { year: "numeric", month: "2-digit", day: "2-digit" }, "en-CA");
-    }
-
-    private minuteOfDay(at: number): number {
-        const [hours, minutes] = this.format(at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, "en-GB").split(":").map(Number);
-        return hours! * 60 + minutes!;
-    }
-
-    private duration(length: number): string {
-        const total = Math.max(Math.round(length / MINUTE), 0);
-        const [hours, minutes] = [Math.floor(total / 60), total % 60];
-        return [
-            ...(hours ? [`${hours} ${this.text("unit.hour")}`] : []),
-            ...(minutes || !hours ? [`${minutes} ${this.text("unit.minute")}`] : []),
-        ].join(" ");
-    }
-
-    private number(value: number, digits: number): string {
-        const key = `${this.language()} ${digits}`;
-        let format = this.numbers.get(key);
-        if (!format) {
-            format = new Intl.NumberFormat(this.language(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
-            this.numbers.set(key, format);
-        }
-        return format.format(value);
-    }
-
     /** An entity's state as Home Assistant shows it, when it has one. */
     private stateOf(id: string): string | undefined {
         const entity = this.hass!.states[id];
@@ -1530,26 +1446,6 @@ export class RunCycleCard extends LitElement {
         const shown = this.stateOf(device.power);
         const { state, attributes } = this.hass!.states[device.power] ?? { state: "", attributes: {} as Record<string, unknown> };
         return shown !== undefined && attributes.unit_of_measurement === "W" ? `${this.number(Number(state), 0)} W` : shown;
-    }
-
-    private litres(value: number): string {
-        return `${this.number(value, 0)} ${this.text("unit.litre")}`;
-    }
-
-    /** A cost without its unit, in hundredths to the nearest one unless it is small, and in whole currency to two decimals. */
-    private amount(value: number, device: Device): string {
-        return this.number(value, device.factor === 1 ? 2 : Math.abs(value) < 9.95 ? 1 : 0);
-    }
-
-    private language(): string {
-        return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
-    }
-
-    private text(key: string, values: Record<string, string> = {}): string {
-        return Object.entries(values).reduce(
-            (text, [name, value]) => text.replace(`{${name}}`, () => value),
-            translate(this.language(), key),
-        );
     }
 
     public static get styles(): CSSResultGroup {

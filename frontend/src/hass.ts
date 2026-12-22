@@ -14,7 +14,10 @@ export interface HomeAssistant {
     formatEntityState?(state: HassEntity): string;
     formatEntityName?(state: HassEntity, parts: { type: "entity" | "device" }[]): string;
     language?: string;
-    /** `time_format` is the user's choice of a 12- or 24-hour clock, or the language's own, or the system's. */
-    locale?: { language?: string; time_format?: "language" | "system" | "12" | "24" };
+    /**
+     * `time_format` is the user's choice of a 12- or 24-hour clock, or the language's own, or the system's. `first_weekday` is
+     * a day's name in English, or `language`.
+     */
+    locale?: { language?: string; time_format?: "language" | "system" | "12" | "24"; first_weekday?: string };
     config?: { time_zone?: string };
 }

@@ -1,7 +1,8 @@
 """Writes docs/screenshots.json, the plan for the README's screenshots (see hass-screenshots).
 
 A March evening at 19:10 with the next day's prices out, dear until the night. The dishwasher and the dryer of a made-up
-home wait for the night, and in the other shots the washing machine runs. Run it after changing the data, then shoot:
+home wait for the night, and in the other shots the washing machine runs. The calendar has their runs of a bit over a
+year. Run it after changing the data, then shoot:
 python3 docs/screenshots.py && npm run shoot -- <this repo> in hass-screenshots.
 """
 
@@ -69,6 +70,7 @@ def runs(programs: dict[str, list[tuple[int, int]]], pattern: list[tuple[str | N
                 "program": program,
                 "ignored": ignored,
                 "curve": used,
+                "water": None,
             }
         )
     return result
@@ -90,7 +92,38 @@ def device(entry: str, name: str, icon: str, programs: dict[str, list[tuple[int,
         "reports_program": False,
         "runs": 41,
         "run": None,
+        "shown": [],
+        "warnings": [],
     }
+
+
+def calendar(programs: dict[str, tuple[int, float, float | None]], weekday: float, weekend: float, most: int) -> dict:
+    """Return a year's runs, from each program's minutes, energy and water, and how likely a day has runs and how many."""
+    result = []
+    for ago in range(430, 0, -1):
+        day = MIDNIGHT - timedelta(days=ago)
+        # Two weeks away in the summer.
+        if day.month == 7 and 6 <= day.day < 20 or random.random() > (weekend if day.weekday() > 4 else weekday):
+            continue
+        start = day + timedelta(hours=random.uniform(8, 13))
+        for _ in range(random.randint(1, most if day.weekday() > 4 else 1)):
+            program = random.choice(list(programs))
+            minutes, energy, water = programs[program]
+            used = energy * random.uniform(0.9, 1.1)
+            end = start + timedelta(minutes=round(minutes * random.uniform(0.95, 1.05)))
+            result.append(
+                {
+                    "id": iso(start),
+                    "start": iso(start),
+                    "end": iso(end),
+                    "energy": round(used, 3),
+                    "cost": round(used * random.uniform(0.06, 0.16), 4),
+                    "program": program,
+                    "water": water and round(water * random.uniform(0.85, 1.15), 1),
+                }
+            )
+            start = end + timedelta(minutes=random.uniform(5, 40))
+    return {"currency": "EUR", "run_count": None, "runs": result}
 
 
 def plan() -> dict:
@@ -111,6 +144,8 @@ def plan() -> dict:
             "cost": round(sum(used) / 1000 * 0.245, 4),
             "energy": round(sum(used) / 1000, 3),
             "curve": used,
+            "end": None,
+            "water": None,
         },
     }
     devices = [dishwasher, washer, dryer, washing]
@@ -131,6 +166,13 @@ def plan() -> dict:
     card = {"type": "custom:run-cycle-card"}
     planned = {**card, "devices": ["dishwasher", "washer", "dryer"]}
     running = {**card, "devices": ["washing", "dishwasher", "dryer"]}
+    month = {"type": "custom:run-calendar-card", "devices": ["washer", "dishwasher", "dryer"]}
+    washers = [{"selector": ".look-segment:nth-child(2)"}, {"selector": ".step button"}]
+    calendars = {
+        "dishwasher": calendar({"Eco 50": (150, 1.3, None), "Quick 45": (50, 1.0, None)}, 0.45, 0.6, 1),
+        "washer": calendar({"Cotton 40": (115, 0.95, 48), "Sport 30": (45, 0.45, 38)}, 0.2, 0.65, 4),
+        "dryer": calendar({"Cupboard dry": (100, 1.1, None)}, 0.12, 0.5, 3),
+    }
 
     return {
         "resources": [f"custom_components/{DOMAIN}/www/run-cycle-card.js"],
@@ -142,6 +184,7 @@ def plan() -> dict:
             ],
             f"{DOMAIN}/device": [{"with": {"entry_id": each["entry_id"]}, "result": each} for each in devices],
             f"{DOMAIN}/runs": [{"result": history}],
+            f"{DOMAIN}/calendar": [{"with": {"entry_id": entry}, "result": runs} for entry, runs in calendars.items()],
         },
         "shots": [
             {
@@ -165,6 +208,19 @@ def plan() -> dict:
                 "width": 500,
                 "view": {"type": "sections", "max_columns": 1, "sections": [{"type": "grid", "cards": [planned]}]},
                 "clicks": [{"selector": ".look-header .icon-button"}],
+            },
+            # The washing machine's month and year before, which are whole, each with a popup.
+            {
+                "name": "run-calendar-month",
+                "width": 450,
+                "card": month,
+                "clicks": [*washers, {"selector": f'.mark[data-mark^="{(datetime(2027, 2, 25) - datetime(1970, 1, 1)).days}"]'}],
+            },
+            {
+                "name": "run-calendar-year",
+                "width": 450,
+                "card": {**month, "period": "year"},
+                "clicks": [*washers, {"selector": f'.mark[data-mark="{(datetime(2026, 9, 20) - datetime(1970, 1, 1)).days}"]'}],
             },
         ],
     }
