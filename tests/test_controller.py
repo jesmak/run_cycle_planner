@@ -552,3 +552,28 @@ async def test_a_meter_removed_during_a_run_leaves_it_without_water(hass: HomeAs
     device.power(0)
     await device.pass_time(6)
     assert [run.water for run in entry.runtime_data.runs] == [None]
+
+
+async def test_renamed_entities_are_followed(hass: HomeAssistant, device: Device, setup) -> None:
+    registry = er.async_get(hass)
+    # Out of the way for a moment, as an ID with a state isn't given to a new entity.
+    hass.states.async_remove("sensor.power")
+    registry.async_get_or_create("sensor", "test", "power", suggested_object_id="power")
+    device.power(0)
+    registry.async_get_or_create("select", "test", "cycle", suggested_object_id="cycle")
+    entry = await setup(program_entities=["select.cycle", "select.spin"])
+    device.power(1000)
+    await device.pass_time(10)
+
+    registry.async_update_entity("select.cycle", new_entity_id="select.renamed_cycle")
+    registry.async_update_entity("sensor.power", new_entity_id="sensor.renamed_power")
+    hass.states.async_remove("sensor.power")
+    device.set("sensor.renamed_power", 1000, unit_of_measurement="W")
+    await hass.async_block_till_done()
+    assert entry.options["program_entities"] == ["select.renamed_cycle", "select.spin"]
+    assert device.state("binary_sensor.running") == "on"
+    await device.pass_time(50)
+    device.set("sensor.renamed_power", 0, unit_of_measurement="W")
+    await device.pass_time(6)
+    assert device.state("sensor.run_count") == "1"
+    assert float(device.state("sensor.total_energy")) == pytest.approx(1, abs=0.02)
