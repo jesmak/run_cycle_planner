@@ -2120,10 +2120,10 @@ function cardHeight(config, devices) {
 var CALENDAR_ROWS = [4, 5, 6];
 var DEFAULT_CALENDAR_ROWS = 4;
 var TITLE = 32;
-var CALENDAR_TILE = 68;
+var CALENDAR_TILE = 76;
 function calendarHeight(config) {
   const calendar = (config.calendar_rows ?? DEFAULT_CALENDAR_ROWS) * ROW_STEP - GAP;
-  return wholeRows(EDGES + TITLE + PILLS + calendar + 2 * CALENDAR_TILE + 8 + 3 * GAP);
+  return wholeRows(EDGES + TITLE + SEGMENTS + calendar + 2 * CALENDAR_TILE + 8 + 3 * GAP);
 }
 
 // src/editor.ts
@@ -3232,10 +3232,15 @@ var calendarStyles = [
             display: flex;
             align-items: center;
             gap: 4px;
-            font-size: 12px;
-            line-height: 16px;
+            font-size: 13px;
             white-space: nowrap;
             color: var(--secondary-text-color);
+        }
+        /* Centred on its capitals rather than its line box, so it is level with the chevrons. */
+        .step span {
+            min-width: 56px;
+            text-align: center;
+            text-box: trim-both cap alphabetic;
         }
         .step .icon-button:disabled {
             opacity: 0.3;
@@ -3245,16 +3250,31 @@ var calendarStyles = [
         }
 
         /* The calendar has all the height the other parts leave. */
-        .calendar {
+        .chart {
             flex: 1 1 0;
             min-height: 0;
-            padding: 8px;
+            display: grid;
+            grid-template-rows: minmax(0, 1fr);
+            grid-auto-rows: 18px;
             font-size: 10.5px;
             line-height: 15px;
             color: var(--secondary-text-color);
+            --plot-pad: 8px;
         }
-        .calendar > * {
-            height: 100%;
+        .calendar {
+            padding: var(--plot-pad);
+        }
+        /* The axis under the plot has the plot's own columns. */
+        .axis {
+            padding-inline: calc(var(--plot-pad) + 1px);
+            line-height: 18px;
+            white-space: nowrap;
+        }
+        .week > *,
+        .year > * {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: subgrid;
         }
         .mark {
             display: block;
@@ -3264,27 +3284,27 @@ var calendarStyles = [
             border-radius: 999px;
             background: var(--run-info);
         }
-        .mark.on,
-        .mark:focus-visible {
-            outline: 2px solid var(--primary-text-color);
-            outline-offset: 0;
+        .mark.on {
+            outline: 2px solid var(--primary-color);
+            outline-offset: 1px;
         }
         .today {
             color: var(--primary-text-color);
         }
 
         .week {
-            display: grid;
             grid-template-columns: max-content minmax(0, 1fr);
-            grid-template-rows: repeat(7, minmax(0, 1fr)) 15px;
             column-gap: 8px;
         }
-        .week > span {
+        .week > .calendar {
+            grid-template-rows: repeat(7, minmax(0, 1fr));
+        }
+        .week > .calendar > span {
             display: flex;
             align-items: center;
             white-space: nowrap;
         }
-        .week > .today {
+        .week > .calendar > .today {
             font-weight: 600;
         }
         .hours {
@@ -3297,12 +3317,13 @@ var calendarStyles = [
             top: calc(50% - var(--dot) / 2);
             height: var(--dot);
         }
-        .axis {
+        .ticks {
+            grid-column: 2;
             display: grid;
             grid-template-columns: repeat(4, 1fr);
         }
 
-        .month {
+        .month > .calendar {
             display: grid;
             grid-template-columns: repeat(7, minmax(0, 1fr));
             grid-template-rows: 15px;
@@ -3337,33 +3358,43 @@ var calendarStyles = [
             gap: 2px;
             --dot: 7px;
         }
+        .dots.most {
+            gap: 2px;
+            --dot: 5px;
+        }
         .dots .run {
             width: var(--dot);
             height: var(--dot);
         }
         .mark.count {
             padding: 0 6px;
+            line-height: 15px;
             border-radius: 999px;
             color: var(--primary-text-color);
             background: color-mix(in srgb, var(--run-info) 45%, transparent);
         }
 
         .year {
-            display: grid;
-            grid-template-columns: max-content repeat(31, minmax(0, 1fr));
-            grid-template-rows: repeat(12, minmax(0, 1fr)) 15px;
-            gap: 2px;
+            --gap: 2px;
+            /* The last column stands for the plot's padding, which would otherwise be taken from the 31st. */
+            grid-template-columns: max-content repeat(31, minmax(0, 1fr)) calc(var(--plot-pad) + 1px - var(--gap));
+            column-gap: var(--gap);
         }
-        .year > span {
+        .year > * {
+            padding-inline-end: 0;
+        }
+        .year > .calendar {
+            grid-template-rows: repeat(12, minmax(0, 1fr));
+            row-gap: var(--gap);
+        }
+        .year > .calendar > span {
             display: flex;
             align-items: center;
             padding-inline-end: 4px;
         }
-        .year > .number {
-            grid-row: 13;
-            padding: 0;
-            overflow: visible;
-            white-space: nowrap;
+        .year > .axis > span {
+            grid-row: 1;
+            width: 0;
         }
         .square {
             border-radius: 3px;
@@ -3388,33 +3419,22 @@ var calendarStyles = [
         .tiles .tile {
             flex: 1 1 0;
             height: ${CALENDAR_TILE}px;
-            padding: 6px 10px;
         }
+        /* A unit in its smaller text would make the line higher than in a tile without one. */
         .tiles .tile b {
-            /* A unit in its smaller text would make the line higher than in a tile without one. */
-            height: 26px;
-            font-size: 20px;
-            line-height: 26px;
-        }
-        .tiles .tile i {
-            font-size: 12px;
+            height: 30px;
         }
         .tiles .tile .detail {
             font-size: 11px;
             line-height: 14px;
         }
-        .tiles.of-5 .tile {
-            padding-inline: 8px;
-        }
-        @container (max-width: 385px) {
+        @container (max-width: 430px) {
             .of-4 .tile {
                 flex-basis: 40%;
             }
         }
-        @container (max-width: 465px) {
-            .of-5 .tile {
-                flex-basis: 30%;
-            }
+        .of-5 .tile {
+            flex-basis: 30%;
         }
 
         .look-tip {
@@ -3456,30 +3476,35 @@ var calendarStyles = [
         .narrow {
             --dot: 9px;
         }
-        .narrow .calendar {
-            padding: 6px;
+        .narrow .chart {
+            --plot-pad: 6px;
         }
         .narrow .dots {
             gap: 2px;
             --dot: 7px;
         }
-        .narrow .dots.many {
+        .narrow .dots.many,
+        .narrow .dots.most {
             --dot: 5px;
         }
         .narrow .day {
-            padding: 1px 3px;
+            padding: 0 3px;
         }
         .narrow .year {
-            gap: 1px;
+            --gap: 1px;
         }
         .narrow .square {
             border-radius: 2px;
         }
 
         @media (hover: hover) {
-            .mark:hover {
-                outline: 2px solid var(--primary-text-color);
-                outline-offset: 0;
+            .mark.run:not(.on):hover {
+                box-shadow: 0 0 0 3px var(--run-hover);
+            }
+            /* These are filled already, so a tint would barely show. */
+            .mark.count:not(.on):hover,
+            .mark.square:not(.on):hover {
+                box-shadow: inset 0 0 0 1px var(--secondary-text-color);
             }
             .step .icon-button:disabled:hover {
                 background: none;
@@ -3494,9 +3519,14 @@ var TICK_MS = MINUTE;
 var READ_MS = 5 * MINUTE;
 var NARROW_PX = 400;
 var DEFAULT_ICON = "mdi:calendar-clock";
+var PERIOD_ICONS = {
+  week: "mdi:calendar-week",
+  month: "mdi:calendar-month",
+  year: "mdi:calendar-blank-multiple"
+};
 var DASH = "\u2013";
-var MAX_DOTS = 12;
-var MAX_LARGE_DOTS = 6;
+var MAX_DOTS = 10;
+var [MAX_LARGE_DOTS, MAX_SMALL_DOTS] = [3, 8];
 var LISTED = 8;
 var PRESS_PX = 24;
 var TIP = { gap: 8, edge: 6 };
@@ -3531,7 +3561,7 @@ var RunCalendarCard = class extends PlannerCard {
     this.press = (event) => {
       let mark = this.markOf(event);
       if (!mark) {
-        const marks = [...this.renderRoot.querySelectorAll(".mark")];
+        const marks = this.marks();
         const index = nearest(
           marks.map((each) => each.getBoundingClientRect()),
           event.clientX,
@@ -3541,6 +3571,17 @@ var RunCalendarCard = class extends PlannerCard {
         mark = index === void 0 ? void 0 : marks[index].dataset.mark;
       }
       this.tip = !mark || this.tip?.pinned && this.tip.mark === mark ? void 0 : { mark, pinned: true };
+    };
+    /** The next mark takes the focus, which opens its popup. */
+    this.arrows = (event) => {
+      const marks = this.marks();
+      const at = marks.findIndex((mark) => mark.dataset.mark === this.markOf(event));
+      const last = marks.length - 1;
+      const next = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: last }[event.key];
+      if (at >= 0 && next !== void 0) {
+        event.preventDefault();
+        marks[Math.min(Math.max(next, 0), last)].focus();
+      }
     };
     /** A press anywhere else on the page. */
     this.pressed = (event) => {
@@ -3589,7 +3630,7 @@ var RunCalendarCard = class extends PlannerCard {
   /** The card has its own height in whole rows, which the layout tab can't change. */
   getGridOptions() {
     const rows = (this.height() + 8) / 64;
-    return { columns: 12, min_columns: 12, max_columns: 12, min_rows: rows, max_rows: rows };
+    return { columns: 12, min_columns: 12, max_columns: 12, rows, min_rows: rows, max_rows: rows };
   }
   height() {
     return calendarHeight(this.config ?? { type: "" });
@@ -3648,6 +3689,11 @@ var RunCalendarCard = class extends PlannerCard {
       this.resizes?.disconnect();
       this.resizes?.observe(card, { box: "border-box" });
       this.observed = card;
+    }
+    const marks = this.marks();
+    const stop = marks.find((mark) => mark.dataset.mark === this.tip?.mark) ?? marks.at(-1);
+    for (const mark of marks) {
+      mark.tabIndex = mark === stop ? 0 : -1;
     }
     this.measure();
   }
@@ -3742,21 +3788,9 @@ var RunCalendarCard = class extends PlannerCard {
     const [from, to] = this.span();
     const calendar = this.calendars.get(device.entry_id);
     const runs = calendar?.runs.filter((run) => run.day >= from && run.day < to) ?? [];
-    return b2`${this.header(device, from, to, calendar)} ${this.chooser(device)}
-            <div class="look-pills" role="group">
-                ${PERIODS.map((period) => this.pill(this.text(`editor.period_${period}`), period === this.period, () => this.show(period)))}
-            </div>
-            <div
-                class="look-plot calendar"
-                @click=${this.press}
-                @pointerover=${this.hover}
-                @pointerleave=${this.leave}
-                @focusin=${this.focused}
-                @focusout=${this.leave}
-            >
-                ${calendar && !calendar.runs.length ? nothingToShow("mdi:calendar-blank-outline", this.text("history.no_runs"), { middle: true }) : this.period === "week" ? this.week(runs, from) : this.period === "month" ? this.month(runs, from, to) : this.year(runs, from)}
-            </div>
-            ${this.tiles(runs, [from, to], calendar)} ${calendar ? this.popup(runs, calendar) : A}`;
+    return b2`${this.header(device, from, to, calendar)} ${this.chooser(device)} ${this.periods()}
+        ${calendar && !calendar.runs.length ? this.chart("", nothingToShow("mdi:calendar-blank-outline", this.text("history.no_runs"), { middle: true })) : !calendar && this.failed ? this.chart("", problem("unavailable", this.text("history.unavailable"))) : this.period === "week" ? this.week(runs, from) : this.period === "month" ? this.month(runs, from, to) : this.year(runs, from)}
+        ${this.tiles(runs, [from, to], calendar)} ${calendar ? this.popup(runs, calendar) : A}`;
   }
   header(device, from, to, calendar) {
     const step = (by) => () => {
@@ -3775,7 +3809,7 @@ var RunCalendarCard = class extends PlannerCard {
                 <ha-icon icon=${icon}></ha-icon>
             </button>`;
     return b2`<div class="look-header">
-            ${this.narrow ? A : b2`<span class="look-disc"><ha-icon icon=${device.icon || DEFAULT_ICON}></ha-icon></span>`}
+            <span class="look-disc"><ha-icon icon=${device.icon || DEFAULT_ICON}></ha-icon></span>
             <span class="look-title" title=${device.name}>${device.name}</span>
             <div class="step">
                 ${button("mdi:chevron-left", "calendar.previous", -1, first === void 0 || first >= from)}
@@ -3801,10 +3835,36 @@ var RunCalendarCard = class extends PlannerCard {
     const choices = shown.map((device) => ({ value: device.entry_id, name: device.name, icon: device.icon || DEFAULT_ICON }));
     return segments(choices, open.entry_id, choose);
   }
+  /** Only the topmost chooser is a segmented control, which this is when there is no row of devices. */
+  periods() {
+    const choices = PERIODS.map((value) => ({ value, name: this.text(`editor.period_${value}`), icon: PERIOD_ICONS[value] }));
+    if (this.shown().length < 2) {
+      return segments(choices, this.period, (period) => this.show(period));
+    }
+    return b2`<div class="look-pills" role="group">
+            ${choices.map(({ value, name }) => this.pill(name, value === this.period, () => this.show(value)))}
+        </div>`;
+  }
   pill(name, on, act) {
     return b2`<button type="button" class="look-pill ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} @click=${act}>
             ${name}
         </button>`;
+  }
+  chart(period, content, axis = A) {
+    return b2`<div class="chart ${period}">
+            <div
+                class="look-plot calendar"
+                @click=${this.press}
+                @pointerover=${this.hover}
+                @pointerleave=${this.leave}
+                @focusin=${this.focused}
+                @focusout=${this.leave}
+                @keydown=${this.arrows}
+            >
+                ${content}
+            </div>
+            ${axis}
+        </div>`;
   }
   /** A run or a day that the popup tells about. */
   mark(mark, kind, label, style = "", content = A) {
@@ -3822,71 +3882,75 @@ var RunCalendarCard = class extends PlannerCard {
   }
   week(runs, from) {
     const hours = [0, 6, 12, 18];
-    return b2`<div class="week">
-            ${days(from, from + 7).map((day) => {
-      const parts = runs.flatMap((run) => {
-        const part = partOn(run, day);
-        return part ? [{ run, part }] : [];
-      });
-      return b2`<span class=${day === this.today ? "today" : ""}>${this.dayText(day)}</span>
+    return this.chart(
+      "week",
+      days(from, from + 7).map((day) => {
+        const parts = runs.flatMap((run) => {
+          const part = partOn(run, day);
+          return part ? [{ run, part }] : [];
+        });
+        return b2`<span class=${day === this.today ? "today" : ""}>${this.dayText(day)}</span>
                     <div class="hours">
                         ${parts.map(
-        ({ run, part: [start, end] }) => this.mark(
-          `${day}/${run.id}`,
-          "run",
-          this.when(run),
-          `left: min(${percent(start)}, 100% - var(--dot)); width: max(${percent(end - start)}, var(--dot))`
-        )
-      )}
+          ({ run, part: [start, end] }) => this.mark(
+            `${day}/${run.id}`,
+            "run",
+            this.when(run),
+            `left: min(${percent(start)}, 100% - var(--dot)); width: max(${percent(end - start)}, var(--dot))`
+          )
+        )}
                     </div>`;
-    })}
-            <span></span>
-            <div class="axis">
-                ${hours.map(
-      (hour) => b2`<span
-                            >${this.twelve() ? this.format(hour * 60 * MINUTE, { timeZone: "UTC", hour: "numeric", hourCycle: "h12" }) : hour}</span
-                        >`
-    )}
-            </div>
-        </div>`;
+      }),
+      b2`<div class="axis">
+                <div class="ticks">
+                    ${hours.map(
+        (hour) => b2`<span
+                                >${this.twelve() ? this.format(hour * 60 * MINUTE, { timeZone: "UTC", hour: "numeric", hourCycle: "h12" }) : hour}</span
+                            >`
+      )}
+                </div>
+            </div>`
+    );
   }
   month(runs, from, to) {
     const first = firstWeekday(this.hass.locale?.first_weekday, this.language());
     const before = (weekdayOf(from) - first + 7) % 7;
     const byDay = grouped(runs);
-    return b2`<div class="month">
-            ${days(from - before, from - before + 7).map((day) => b2`<span class="weekday">${this.on(day, { weekday: "short" })}</span>`)}
+    return this.chart(
+      "month",
+      b2`${days(from - before, from - before + 7).map((day) => b2`<span class="weekday">${this.on(day, { weekday: "short" })}</span>`)}
             ${days(from, to).map((day) => {
-      const own = byDay.get(day) ?? [];
-      return b2`<div
+        const own = byDay.get(day) ?? [];
+        return b2`<div
                     class="day ${day === this.today ? "today" : ""}"
                     style=${day === from ? `grid-column-start: ${before + 1}` : A}
                 >
                     <span>${new Date(day * DAY).getUTCDate()}</span>
-                    <div class="dots ${own.length > MAX_LARGE_DOTS ? "many" : ""}">
+                    <div class="dots ${own.length > MAX_SMALL_DOTS ? "most" : own.length > MAX_LARGE_DOTS ? "many" : ""}">
                         ${own.length > MAX_DOTS ? this.mark(String(day), "count", this.dayLabel(day, own), "", own.length) : own.map((run) => this.mark(`${day}/${run.id}`, "run", this.when(run)))}
                     </div>
                 </div>`;
-    })}
-        </div>`;
+      })}`
+    );
   }
   year(runs, from) {
     const byDay = grouped(runs);
     const most = Math.max(...[...byDay.values()].map((own) => own.length), 1);
     const year = new Date(from * DAY).getUTCFullYear();
-    return b2`<div class="year">
-            ${Array.from({ length: 12 }, (_2, month) => {
-      const [start, end] = [Date.UTC(year, month, 1) / DAY, Date.UTC(year, month + 1, 1) / DAY];
-      return b2`<span style="grid-column-start: 1">${this.on(start, { month: "short" })}</span> ${days(start, end).map(
-        (day) => {
-          const own = byDay.get(day);
-          const strength = own && (most === 1 ? 100 : 35 + 65 * (own.length - 1) / (most - 1));
-          return own ? this.mark(String(day), "square", this.dayLabel(day, own), `--strength: ${strength.toFixed(0)}%`) : b2`<i class="square ${day > this.today ? "coming" : ""}"></i>`;
-        }
-      )}`;
-    })}
-            ${[1, 10, 20, 30].map((day) => b2`<span class="number" style="grid-column-start: ${day + 1}">${day}</span>`)}
-        </div>`;
+    return this.chart(
+      "year",
+      Array.from({ length: 12 }, (_2, month) => {
+        const [start, end] = [Date.UTC(year, month, 1) / DAY, Date.UTC(year, month + 1, 1) / DAY];
+        return b2`<span style="grid-column-start: 1">${this.on(start, { month: "short" })}</span> ${days(start, end).map(
+          (day) => {
+            const own = byDay.get(day);
+            const strength = own && (most === 1 ? 100 : 35 + 65 * (own.length - 1) / (most - 1));
+            return own ? this.mark(String(day), "square", this.dayLabel(day, own), `--strength: ${strength.toFixed(0)}%`) : b2`<i class="square ${day > this.today ? "coming" : ""}"></i>`;
+          }
+        )}`;
+      }),
+      b2`<div class="axis">${[1, 10, 20, 30].map((day) => b2`<span style="grid-column-start: ${day + 1}">${day}</span>`)}</div>`
+    );
   }
   tiles(runs, [from, to], calendar) {
     const all = calendar?.runs ?? [];
@@ -3986,7 +4050,7 @@ var RunCalendarCard = class extends PlannerCard {
   /** Over its mark, or under it when there is no room over it, and within the card's sides. */
   placeTip(card) {
     const tip = card.querySelector(".look-tip");
-    const mark = [...card.querySelectorAll(".mark")].find((each) => each.dataset.mark === this.tip?.mark);
+    const mark = this.marks().find((each) => each.dataset.mark === this.tip?.mark);
     if (!tip || !mark) {
       return;
     }
@@ -3996,6 +4060,9 @@ var RunCalendarCard = class extends PlannerCard {
     const left = on.left - box.left + on.width / 2 - tip.offsetWidth / 2;
     tip.style.top = `${over >= TIP.edge ? over : on.bottom - box.top + TIP.gap}px`;
     tip.style.left = `${Math.max(TIP.edge, Math.min(left, card.clientWidth - tip.offsetWidth - TIP.edge))}px`;
+  }
+  marks() {
+    return [...this.renderRoot.querySelectorAll(".mark")];
   }
   markOf(event) {
     return event.target.closest(".mark")?.dataset.mark;

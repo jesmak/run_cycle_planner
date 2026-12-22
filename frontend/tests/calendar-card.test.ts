@@ -134,6 +134,19 @@ it("keeps a pinned popup until its mark is pressed again or Esc", async () => {
     expect(text(".look-tip b")).toEqual([]);
 });
 
+it("has one mark in the tab order and goes through the rest with the arrow keys", async () => {
+    const { element, all, settle } = await card({ washer: [16, 17, 18].map((day) => run(`2026-03-${day}T08:00`, 30)) });
+    const press = async (key: string) => {
+        const focused = element.shadowRoot!.activeElement!;
+        focused.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+        await settle();
+        return all(".mark").indexOf(element.shadowRoot!.activeElement as HTMLElement);
+    };
+    expect(all(".mark").map((mark) => mark.tabIndex)).toEqual([-1, -1, 0]);
+    all(".mark")[2]!.focus();
+    expect([await press("ArrowLeft"), await press("Home"), await press("ArrowLeft"), await press("End")]).toEqual([1, 0, 0, 2]);
+});
+
 it("shows the tiles' numbers in the language's own digits", async () => {
     const { element, text, settle } = await card({ washer: [run("2026-03-17T08:00", 30)] });
     element.hass = { ...element.hass!, locale: { ...element.hass!.locale!, language: "bn" } } as HomeAssistant;

@@ -246,12 +246,12 @@ The card shows every recorded run of one device at a time, for a week, a month o
 devices, those that are only followed too.
 
 - In a week, each run is at its time of day and as long as it lasted. One that went past midnight continues on the next day
-- In a month, each run is a dot on the day it started. A day with more than twelve runs has their number instead
+- In a month, each run is a dot on the day it started. A day with more than ten runs has their number instead
 - In a year, each day is a square, stronger in color the more runs it had
 
 Pointing at a run tells its times, program, duration, energy, cost and water, as far as they are known. In a year it tells
-the day's runs. A press keeps the popup open until you press elsewhere. The arrows in the title go to the periods before,
-as far back as there are runs.
+the day's runs. A press keeps the popup open until you press elsewhere, and the arrow keys go from one to the next. The
+arrows in the title go to the periods before, as far back as there are runs.
 
 The tiles count the runs that started in the period, with their duration, energy, cost and water, and the average of each.
 Ignored runs are included, and removed ones aren't. The cost is there for a device with a price, and the water for one

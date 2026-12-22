@@ -168,17 +168,17 @@ export interface RunCalendarCardConfig {
     devices?: string[];
     /** The period the card opens with. */
     period?: Period;
-    /** The calendar's least height. It has what the card's whole rows and the tiles leave, too. */
+    /** The calendar's height with its axis. It has what the card's whole rows and the tiles leave, too. */
     calendar_rows?: number;
     [key: string]: unknown;
 }
 
 const TITLE = 32;
 /** A tile of the calendar card, which has a line under its value. On a narrow card they are on two lines. */
-export const CALENDAR_TILE = 68;
+export const CALENDAR_TILE = 76;
 
-/** The calendar card's height. The row of devices fits in what the whole rows leave over. */
+/** The calendar card's height, the same with one device and several. The row of devices takes its room from the calendar. */
 export function calendarHeight(config: RunCalendarCardConfig): number {
     const calendar = (config.calendar_rows ?? DEFAULT_CALENDAR_ROWS) * ROW_STEP - GAP;
-    return wholeRows(EDGES + TITLE + PILLS + calendar + 2 * CALENDAR_TILE + 8 + 3 * GAP);
+    return wholeRows(EDGES + TITLE + SEGMENTS + calendar + 2 * CALENDAR_TILE + 8 + 3 * GAP);
 }
