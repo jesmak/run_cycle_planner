@@ -309,6 +309,24 @@ it("says that the runs can't be read, and shows them once they can", async () =>
     expect(text(".look-message-words")).toEqual(["No runs yet"]);
 });
 
+it.each([{}, { layout: "line", devices: ["washer"] }])("keeps a dialog open when a press in it ends beside it, with %o", async (config) => {
+    const { element } = await card([device("washer")], config);
+    const root = element.shadowRoot!;
+    element.hass = answering(element, [device("washer")], { runs: [], programs: [{ id: "normal", name: "Normal", runs: 1, ignored: 0 }] });
+    root.querySelector<HTMLElement>(".look-line, .look-header .icon-button")!.click();
+    await settle(element);
+    const dialog = root.querySelector("dialog")!;
+    expect(dialog.open).toBe(true);
+    const press = (target: Element, clientX: number) =>
+        target.dispatchEvent(new PointerEvent("pointerdown", { clientX, bubbles: true, composed: true }));
+    press(dialog.firstElementChild!, 0);
+    dialog.dispatchEvent(new MouseEvent("click", { clientX: 50 }));
+    expect(dialog.open).toBe(true);
+    press(dialog, 50);
+    dialog.dispatchEvent(new MouseEvent("click", { clientX: 50 }));
+    expect(dialog.open).toBe(false);
+});
+
 it("makes no formatter anew on a redraw", async () => {
     const { element } = await card([device("washer"), device("dryer")]);
     const made = [vi.spyOn(Intl, "DateTimeFormat"), vi.spyOn(Intl, "NumberFormat")];

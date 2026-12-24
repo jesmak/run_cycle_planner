@@ -10,7 +10,7 @@ import "./editor";
 import type { HomeAssistant } from "./hass";
 import { validListRows } from "./list-size";
 import { browserLanguage, translate } from "./localize/localize";
-import { fitSegments, lineRest, markBar, measureLine, nothingToShow, placeDialog, problem, segments } from "./look";
+import { closeBeside, fitSegments, lineRest, markBar, measureLine, nothingToShow, placeDialog, problem, segments } from "./look";
 import type { LineFit, LinePart } from "./look";
 import {
     HOUR,
@@ -443,7 +443,8 @@ export class RunCycleCard extends PlannerCard {
                           class="look-dialog whole"
                           aria-label=${name?.name ?? nothing}
                           @close=${this.wholeClosed}
-                          @click=${this.besideDialog}
+                          @pointerdown=${closeBeside}
+                          @click=${closeBeside}
                       ></dialog>`
                     : nothing
             }
@@ -1139,7 +1140,13 @@ export class RunCycleCard extends PlannerCard {
     }
 
     private dialogOf(kind: string, label: string, content: TemplateResult): TemplateResult {
-        return html`<dialog class="look-dialog ${kind}" aria-label=${label} @close=${this.dialogClosed} @click=${this.besideDialog}>
+        return html`<dialog
+            class="look-dialog ${kind}"
+            aria-label=${label}
+            @close=${this.dialogClosed}
+            @pointerdown=${closeBeside}
+            @click=${closeBeside}
+        >
             ${content}
         </dialog>`;
     }
@@ -1202,16 +1209,6 @@ export class RunCycleCard extends PlannerCard {
         this.edited = undefined;
         this.removing = undefined;
         this.wrong = undefined;
-    };
-
-    /** A tap on the backdrop closes the dialog. One on its padding has the same target, but is inside its box. */
-    private readonly besideDialog = (event: MouseEvent): void => {
-        const dialog = event.currentTarget as HTMLDialogElement;
-        const box = dialog.getBoundingClientRect();
-        const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
-        if (event.target === dialog && outside) {
-            dialog.close();
-        }
     };
 
     // ---- The history ----

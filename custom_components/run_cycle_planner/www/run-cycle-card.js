@@ -1911,6 +1911,18 @@ function placeDialog(dialog, line2) {
   const top = box.top + height <= window.innerHeight - DIALOG_EDGE_PX ? box.top : box.bottom - height;
   dialog.style.top = `${Math.max(top, DIALOG_EDGE_PX)}px`;
 }
+var pressedBeside = /* @__PURE__ */ new WeakSet();
+function closeBeside(event) {
+  const dialog = event.currentTarget;
+  const { clientX: x2, clientY: y3 } = event;
+  const box = dialog.getBoundingClientRect();
+  const beside = event.target === dialog && (x2 < box.left || x2 > box.right || y3 < box.top || y3 > box.bottom);
+  if (event.type === "pointerdown") {
+    pressedBeside[beside ? "add" : "delete"](dialog);
+  } else if (beside && pressedBeside.has(dialog)) {
+    dialog.close();
+  }
+}
 
 // src/card-base.ts
 var HUNDREDTHS = { EUR: "", USD: "\xA2", GBP: "p", SEK: "\xF6re", NOK: "\xF8re", DKK: "\xF8re" };
@@ -4287,15 +4299,6 @@ var RunCycleCard = class extends PlannerCard {
       this.removing = void 0;
       this.wrong = void 0;
     };
-    /** A tap on the backdrop closes the dialog. One on its padding has the same target, but is inside its box. */
-    this.besideDialog = (event) => {
-      const dialog = event.currentTarget;
-      const box = dialog.getBoundingClientRect();
-      const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
-      if (event.target === dialog && outside) {
-        dialog.close();
-      }
-    };
     new SideScroll(this, () => this.renderRoot?.querySelectorAll(".look-side-scroll") ?? []);
   }
   static getConfigElement() {
@@ -4562,7 +4565,8 @@ var RunCycleCard = class extends PlannerCard {
                           class="look-dialog whole"
                           aria-label=${name?.name ?? A}
                           @close=${this.wholeClosed}
-                          @click=${this.besideDialog}
+                          @pointerdown=${closeBeside}
+                          @click=${closeBeside}
                       ></dialog>` : A}
         </ha-card>`;
   }
@@ -5079,7 +5083,13 @@ var RunCycleCard = class extends PlannerCard {
     );
   }
   dialogOf(kind, label, content) {
-    return b2`<dialog class="look-dialog ${kind}" aria-label=${label} @close=${this.dialogClosed} @click=${this.besideDialog}>
+    return b2`<dialog
+            class="look-dialog ${kind}"
+            aria-label=${label}
+            @close=${this.dialogClosed}
+            @pointerdown=${closeBeside}
+            @click=${closeBeside}
+        >
             ${content}
         </dialog>`;
   }
