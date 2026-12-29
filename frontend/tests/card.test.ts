@@ -152,6 +152,59 @@ it("draws nothing new while a drag stays within the same step", async () => {
     expect(drawn).toHaveBeenCalledTimes(1);
 });
 
+it("looks for the start in the range dragged to, which is never shorter than the program", async () => {
+    const { element, text } = await card([device("washer")]);
+    const slider = element.shadowRoot!.querySelector<HTMLElement>(".range")!;
+    // A pixel is a minute.
+    slider.getBoundingClientRect = () => ({ left: 0, width: 8 * 60 }) as DOMRect;
+    slider.setPointerCapture = () => undefined;
+    const pointer = async (type: string, clientX: number) => {
+        slider.dispatchEvent(new PointerEvent(type, { clientX, button: 0, bubbles: true }));
+        await settle(element);
+    };
+    await pointer("pointerdown", 8 * 60);
+    await pointer("pointermove", 2 * 60);
+    expect(text(".banner b")).toEqual(["Start at 13:00"]);
+    await pointer("pointerup", 2 * 60);
+    expect(text(".range > span")).toEqual(["now", "12:00"]);
+    expect(text(".banner b")).toEqual(["Start now"]);
+    await pointer("pointerdown", 2 * 60);
+    await pointer("pointermove", 0);
+    await pointer("pointerup", 0);
+    expect(text(".range > span")).toEqual(["now–11:00"]);
+});
+
+it("asks no more for a device that is gone, though it was running", async () => {
+    const run = {
+        start: iso(NOW),
+        end: null,
+        program: null,
+        program_name: null,
+        guessed: null,
+        cost: 0,
+        energy: 0,
+        curve: [],
+        water: null,
+    };
+    const all = [device("washer"), device("dryer", { run })];
+    const { element } = await card(all);
+    const asked: unknown[] = [];
+    element.hass = {
+        ...element.hass!,
+        callWS: ({ type, entry_id }: Record<string, unknown>) => {
+            asked.push(entry_id);
+            return String(type).endsWith("/devices")
+                ? Promise.resolve([all[0]])
+                : entry_id === "washer"
+                  ? Promise.resolve(all[0])
+                  : Promise.reject(new Error());
+        },
+    } as unknown as HomeAssistant;
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    // Once a minute has passed since it was read, and then the list tells that it is gone.
+    expect(asked.filter((id) => id === "dryer")).toHaveLength(1);
+});
+
 it("tries a failed read again at the next tick, not at every state change", async () => {
     const warned = device("washer", { warnings: ["binary_sensor.washer_warning"] });
     const { element } = await card([warned]);
@@ -177,11 +230,6 @@ it("tries a failed read again at the next tick, not at every state change", asyn
     vi.advanceTimersByTime(20_000);
     await settle(element);
     expect(asked).toBe(2);
-});
-
-it("shows each device's costs in its own currency", async () => {
-    const { text } = await card([device("washer"), device("dryer", { currency: "CHF" })]);
-    expect(text(".others .row-end small")).toEqual(["0.05 CHF, now 0.20"]);
 });
 
 it("adds the rest of the program to what a run has cost so far", async () => {
@@ -219,6 +267,33 @@ it("is one device in one row, which opens its whole card", async () => {
     element.hass = later;
     await element.updateComplete;
     expect(whole.hass).toBe(later);
+});
+
+it("keeps a start and a range set in the line's dialog", async () => {
+    const { element, text } = await card([device("washer")], { layout: "line" });
+    const dialog = element.shadowRoot!.querySelector<HTMLDialogElement>(".look-dialog")!;
+    dialog.showModal = () => dialog.setAttribute("open", "");
+    dialog.close = () => {
+        dialog.removeAttribute("open");
+        dialog.dispatchEvent(new Event("close"));
+    };
+    const open = async () => {
+        element.shadowRoot!.querySelector<HTMLElement>(".look-line")!.click();
+        const whole = dialog.querySelector("run-cycle-card")!;
+        await whole.updateComplete;
+        return whole;
+    };
+    const setting = (await open()) as unknown as { setRange: (range: number[]) => void; setStart: (start: number) => void };
+    setting.setRange([NOW, NOW + 2 * 60 * MINUTE]);
+    setting.setStart(NOW + 15 * MINUTE);
+    dialog.close();
+    await settle(element);
+    expect(text(".look-rest-long")).toEqual(["at 10:15 · 20 c"]);
+    const texts = (whole: HTMLElement, selector: string) =>
+        [...whole.shadowRoot!.querySelectorAll(selector)].map((each) => each.textContent!.trim());
+    const again = await open();
+    expect(texts(again, ".banner b")).toEqual(["Start at 10:15"]);
+    expect(texts(again, ".range > span")).toEqual(["now", "12:00"]);
 });
 
 /** The card's `hass` with an integration that answers with these devices, or fails, and with these runs, or fails. */
@@ -484,7 +559,7 @@ it("leaves the program of a run under way to the device", async () => {
     expect(text(".advice.tall")).toHaveLength(1);
     expect(text(".banner small")).toEqual(["Running for 1 min"]);
     const told = await card([device("washer", { reports_program: true, run: { ...run, program: "eco", program_name: "Eco" } })]);
-    expect(told.text(".look-pill:disabled")).toEqual(["Eco"]);
+    expect(told.text("span.look-pill")).toEqual(["Eco"]);
     expect(told.text(".advice.tall")).toEqual([]);
 });
 
@@ -521,7 +596,54 @@ it("marks a guessed program, and tells by it when the run is ready", async () =>
         water: null,
     };
     const { text } = await card([device("dryer", { run: { ...run, guessed: "normal" } })]);
-    expect(text(".look-pill:disabled")).toEqual(["Normal?"]);
+    expect(text("span.look-pill")).toEqual(["Normal?"]);
     expect(text(".banner b")).toEqual(["Ready at about 10:30"]);
     expect(text(".tile b").slice(0, 2)).toEqual(["8.0 c", "18 c"]);
+});
+
+it("offers the changes of the runs and the programs only to an administrator", async () => {
+    const past = { id: "1", start: iso(NOW - 120 * MINUTE), end: iso(NOW - 60 * MINUTE), energy: 1, cost: 0.1, water: null, curve: [] };
+    const history = { runs: [{ ...past, program: null, ignored: false }], programs: [] } as unknown as History;
+    const washer = device("washer", { programs: [], program: null });
+    const shown = async (is_admin: boolean) => {
+        const { element, text } = await card([washer]);
+        // A new locale draws the card again, as its user never changes.
+        element.hass = { ...answering(element, [washer], history), locale: { language: "en" }, user: { is_admin } } as HomeAssistant;
+        await settle(element);
+        const buttons = text("button.tile");
+        const opening = element as unknown as { openDialog: (which: string) => Promise<void>; openHistory: () => void };
+        opening.openDialog = async (which) => void Object.assign(element, { dialog: which });
+        opening.openHistory();
+        await settle(element);
+        return { buttons, rows: text("button.row"), names: text(".row-text b") };
+    };
+    const admin = await shown(true);
+    expect(admin.buttons).toHaveLength(1);
+    expect(admin.rows).toHaveLength(1);
+    expect(admin.names).toEqual(["Name the program"]);
+    expect(await shown(false)).toEqual({ buttons: [], rows: [], names: ["–"] });
+});
+
+it("tells only an administrator to name the runs", async () => {
+    const shown = async (config: object, is_admin: boolean, changes: Partial<DeviceData>) => {
+        const { element, text } = await card([device("washer", { programs: [], program: null, ...changes })], config);
+        // A new locale draws the card again, as its user never changes.
+        element.hass = { ...element.hass!, locale: { language: "en" }, user: { is_admin } } as HomeAssistant;
+        await settle(element);
+        return text;
+    };
+    const said = async (is_admin: boolean, changes: Partial<DeviceData> = {}) => {
+        const whole = await shown({}, is_admin, changes);
+        const line = await shown({ layout: "line" }, is_admin, changes);
+        return [...whole(".banner b, .banner small"), ...line(".look-rest-long"), line(".look-line.issue").length];
+    };
+    expect(await said(true)).toEqual(["No programs yet", "Name a run to make its program", "name the runs", 1]);
+    expect(await said(false)).toEqual(["No programs yet", "", "no programs", 0]);
+    expect(await said(false, { runs_ignored: true })).toEqual(["Runs are ignored", "", "runs ignored", 0]);
+    expect(await said(false, { runs: 0 })).toEqual(["No programs yet", "The first run appears here once it is over", "no programs", 0]);
+});
+
+it("shows costs whole in a currency whose hundredths have no name here", async () => {
+    const { text } = await card([device("washer", { currency: "CHF" })]);
+    expect(text(".tile b")).toEqual(["0.05 CHF", "0.20 CHF", "0.15 CHF"]);
 });

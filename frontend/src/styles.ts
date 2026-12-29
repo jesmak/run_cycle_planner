@@ -153,7 +153,7 @@ export const cardStyles = [
             color: var(--run-cost);
         }
         .look-line.waits {
-            --look-state: var(--primary-color);
+            --look-state: var(--run-info);
         }
         .look-line.best {
             --look-state: var(--success-color, #43a047);
@@ -164,8 +164,25 @@ export const cardStyles = [
         .look-dialog.whole {
             padding: 0;
             max-height: calc(100dvh - 16px);
-            overflow: auto;
-            scrollbar-width: thin;
+            overflow: hidden auto;
+            /* Without this the browser draws its own bar in place of the one below. */
+            scrollbar-color: auto;
+        }
+        .look-dialog.whole::-webkit-scrollbar {
+            width: 4px;
+        }
+        .look-dialog.whole::-webkit-scrollbar-thumb {
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+        }
+        .look-dialog.whole::-webkit-scrollbar-thumb:hover {
+            background: var(--secondary-text-color);
+        }
+        @supports not selector(::-webkit-scrollbar) {
+            .look-dialog.whole {
+                scrollbar-width: thin;
+                scrollbar-color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent) transparent;
+            }
         }
         .look-dialog.whole > * {
             flex: none;
@@ -216,7 +233,11 @@ export const cardStyles = [
             flex-wrap: nowrap;
             height: 26px;
         }
-        .look-pill:disabled {
+        /* The program of the run under way, which can't be chosen. */
+        .look-pill.runs {
+            border-color: var(--run-info);
+            color: var(--run-info);
+            background: color-mix(in srgb, var(--run-info) 12%, transparent);
             cursor: default;
         }
 
@@ -239,16 +260,13 @@ export const cardStyles = [
             gap: 12px;
             padding: 0 12px;
             border-radius: 12px;
-            --tone: var(--primary-color);
+            --tone: var(--run-info);
             background: color-mix(in srgb, var(--tone) 14%, transparent);
             --mdc-icon-size: 24px;
         }
         .banner > ha-icon {
             flex: none;
             color: var(--tone);
-        }
-        .banner.busy {
-            --tone: var(--run-info);
         }
         .banner.issue {
             --tone: var(--run-warning);
@@ -703,11 +721,11 @@ export const cardStyles = [
                 color: var(--primary-text-color);
             }
             button.tile:hover,
-            .row:hover::after {
+            button.row:hover::after {
                 background: var(--run-hover);
             }
-            .look-pill:disabled:hover {
-                border-color: var(--divider-color);
+            .look-pill.runs:hover {
+                border-color: var(--run-info);
             }
             .action:hover {
                 background: color-mix(in srgb, var(--primary-text-color) 20%, transparent);

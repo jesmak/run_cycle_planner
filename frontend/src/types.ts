@@ -90,7 +90,7 @@ export interface CalendarData {
 }
 
 export const LAYOUTS = ["full", "line"] as const;
-export type Layout = (typeof LAYOUTS)[number];
+type Layout = (typeof LAYOUTS)[number];
 /** A line's height, one row. */
 const LINE = 56;
 
@@ -139,7 +139,7 @@ export const ADVICE = 146;
 export const SLIDER = 38;
 const SEGMENTS = 28;
 /** A device's row with the rule over it. */
-export const ROW = 49;
+const ROW = 49;
 const ROW_STEP = 64;
 
 /** What the list of the other devices takes. */

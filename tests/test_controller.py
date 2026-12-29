@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -211,6 +212,19 @@ async def test_a_name_is_used_once_and_a_program_without_runs_goes(hass: HomeAss
     assert list(controller.programs.values()) == ["Normal"]
 
 
+async def test_an_old_runs_curve_is_kept_while_its_program_needs_it(hass: HomeAssistant, device: Device, setup) -> None:
+    controller = (await setup()).runtime_data
+    start = datetime(2025, 1, 1, 12, tzinfo=UTC)
+    controller.programs = {"wool": "Wool", "eco": "Eco"}
+    controller.runs = [
+        Run(str(day), start + timedelta(days=day), start + timedelta(days=day, hours=1), 1.0, 0.1, program, curve=[16.7] * 60)
+        for day, program in enumerate(["wool", None, *["eco"] * CURVES_KEPT])
+    ]
+    controller.change_run(controller.runs[-1].id, {"ignored": True})
+    assert [bool(run.curve) for run in controller.runs[:3]] == [True, False, True]
+    assert set(controller.plannable) == {"wool", "eco"}
+
+
 async def test_a_removed_program_leaves_its_runs_unnamed(hass: HomeAssistant, device: Device, setup) -> None:
     entry = await setup()
     await device.run()
@@ -313,6 +327,20 @@ async def test_a_run_under_way_is_saved_for_a_crash(hass: HomeAssistant, device:
             assert len(hass_storage[f"{DOMAIN}.{entry.entry_id}"]["data"]["run"]["curve"]) >= minute - 6
 
 
+async def test_a_run_under_way_is_saved_as_home_assistant_stops(hass: HomeAssistant, device: Device, setup, hass_storage) -> None:
+    entry = await setup()
+    device.power(2000)
+    await device.pass_time(8)
+    device.power(10)
+    await device.pass_time(3)
+    run = entry.runtime_data.detector.as_dict()
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+    await hass.async_block_till_done()
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)
+    await hass.async_block_till_done()
+    assert hass_storage[f"{DOMAIN}.{entry.entry_id}"]["data"]["run"] == run
+
+
 async def test_the_runs_and_a_run_under_way_outlive_a_reload(hass: HomeAssistant, device: Device, setup) -> None:
     entry = await setup()
     await device.run()
@@ -363,7 +391,7 @@ async def test_a_start_now_moves_with_the_five_minute_steps(hass: HomeAssistant,
     assert dt_util.parse_datetime(device.state("sensor.cheapest_start")) == dt_util.parse_datetime("2026-01-10T19:10:00+02:00")
 
 
-async def test_a_usual_time_over_midnight(hass: HomeAssistant, device: Device, setup) -> None:
+async def test_the_start_is_looked_for_in_the_usual_time(hass: HomeAssistant, device: Device, setup) -> None:
     entry = await setup(range_start="03:30:00", range_end="06:00:00")
     await device.run()
     entry.runtime_data.change_run(entry.runtime_data.runs[0].id, NAMED)
@@ -430,7 +458,7 @@ async def test_the_card_reads_and_changes(hass: HomeAssistant, device: Device, s
     assert (await _send("device", entry_id="nothing"))["error"]["code"] == "not_found"
 
 
-async def test_the_calendar_has_every_run_of_every_device(hass: HomeAssistant, device: Device, setup, hass_ws_client) -> None:
+async def test_the_calendar_has_every_run_of_a_device(hass: HomeAssistant, device: Device, setup, hass_ws_client) -> None:
     entry = await setup(planning=False)
     controller = entry.runtime_data
     start = datetime(2025, 1, 1, 12, tzinfo=UTC)

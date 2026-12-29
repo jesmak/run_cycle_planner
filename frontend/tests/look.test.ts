@@ -171,8 +171,9 @@ describe("placeDialog", () => {
         expect(place({ left: 850, top: 200, width: 140, height: 56 }, 300)).toEqual(["672px", "200px", "320px"]);
     });
 
-    it("ends at the line's bottom where there is no room under it", () => {
-        expect(place({ left: 100, top: 700, width: 400, height: 56 }, 300)).toEqual(["100px", "456px", "400px"]);
+    it("moves up only as much as it must to fit in the window, and never past its top", () => {
+        const tops = [92, 93, 300, 784, 900].map((height) => place({ left: 100, top: 700, width: 400, height: 56 }, height)[1]);
+        expect(tops).toEqual(["700px", "699px", "492px", "8px", "8px"]);
     });
 });
 

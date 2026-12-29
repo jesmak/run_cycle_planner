@@ -13,9 +13,6 @@ const LANGUAGES: Record<string, Record<string, unknown>> = Object.fromEntries(
     Object.entries(FILES).map(([path, table]) => [path.replace(/^.*\/|\.json$/g, "").toLowerCase(), table]),
 );
 
-/** The languages the card has, by their code. */
-export const LANGUAGE_CODES = Object.keys(LANGUAGES).sort();
-
 /**
  * A text in the viewer's language, falling back to English. Keys are dotted, such as `common.name`.
  * `pt-BR` reads `pt-br.json` first, then `pt.json`, and English last.

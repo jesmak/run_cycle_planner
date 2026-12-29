@@ -8,7 +8,7 @@ from typing import Any
 from uuid import uuid4
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, STATE_UNAVAILABLE
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.helpers.event import async_track_point_in_utc_time, async_track_state_change_event, async_track_time_change
 from homeassistant.helpers.storage import Store
@@ -121,6 +121,7 @@ class Controller:
         self._unsubscribe = [
             async_track_state_change_event(self.hass, [entity for entity in watched if entity], self._device_changed),
             async_track_time_change(self.hass, self._minute_passed, second=0),
+            self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, self._stopping),
         ]
         if price := self.options.get(CONF_PRICE_ENTITY):
             self._unsubscribe.append(async_track_state_change_event(self.hass, [price], self._price_changed))
@@ -134,6 +135,11 @@ class Controller:
         if self._timer:
             self._timer()
         await self._store.async_save(self._data())
+
+    @callback
+    def _stopping(self, event: Event) -> None:
+        # Home Assistant doesn't unload the entry when it stops, and a run under way would come back as it was minutes ago.
+        self._save()
 
     async def async_remove(self) -> None:
         """Remove what is stored."""

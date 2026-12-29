@@ -1,6 +1,6 @@
 /** The little of Home Assistant a card needs, so the unmaintained custom-card-helpers isn't a dependency. */
 
-export interface HassEntity {
+interface HassEntity {
     entity_id: string;
     state: string;
     attributes: Record<string, unknown>;
@@ -14,6 +14,7 @@ export interface HomeAssistant {
     formatEntityState?(state: HassEntity): string;
     formatEntityName?(state: HassEntity, parts: { type: "entity" | "device" }[]): string;
     language?: string;
+    user?: { is_admin: boolean };
     /**
      * `time_format` is the user's choice of a 12- or 24-hour clock, or the language's own, or the system's. `first_weekday` is
      * a day's name in English, or `language`.

@@ -1132,7 +1132,6 @@ var FILES = { "./languages/en.json": en_default, "./languages/fi.json": fi_defau
 var LANGUAGES = Object.fromEntries(
   Object.entries(FILES).map(([path, table]) => [path.replace(/^.*\/|\.json$/g, "").toLowerCase(), table])
 );
-var LANGUAGE_CODES = Object.keys(LANGUAGES).sort();
 function translate(language, key) {
   for (const code of languageCodes(language)) {
     const text = read(LANGUAGES[code], key);
@@ -1852,6 +1851,8 @@ var lookDialog = /* @__PURE__ */ (() => i`
             var(--primary-background-color, #fff);
         color: var(--primary-text-color);
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        /* The dialog itself takes the focus after a press on nothing in it, and a key then outlines all of it. */
+        outline: none;
         animation: look-dialog-in var(--ha-animation-duration-normal, 250ms) ease;
     }
 
@@ -1907,9 +1908,8 @@ function placeDialog(dialog, line2) {
   const width = Math.min(Math.max(box.width, DIALOG_MIN_PX), window.innerWidth - 2 * DIALOG_EDGE_PX);
   dialog.style.width = `${width}px`;
   dialog.style.left = `${Math.min(Math.max(box.left, DIALOG_EDGE_PX), window.innerWidth - width - DIALOG_EDGE_PX)}px`;
-  const height = dialog.offsetHeight;
-  const top = box.top + height <= window.innerHeight - DIALOG_EDGE_PX ? box.top : box.bottom - height;
-  dialog.style.top = `${Math.max(top, DIALOG_EDGE_PX)}px`;
+  const lowest = window.innerHeight - dialog.offsetHeight - DIALOG_EDGE_PX;
+  dialog.style.top = `${Math.max(Math.min(box.top, lowest), DIALOG_EDGE_PX)}px`;
 }
 var pressedBeside = /* @__PURE__ */ new WeakSet();
 function closeBeside(event) {
@@ -2644,7 +2644,7 @@ var cardStyles = [
             color: var(--run-cost);
         }
         .look-line.waits {
-            --look-state: var(--primary-color);
+            --look-state: var(--run-info);
         }
         .look-line.best {
             --look-state: var(--success-color, #43a047);
@@ -2655,8 +2655,25 @@ var cardStyles = [
         .look-dialog.whole {
             padding: 0;
             max-height: calc(100dvh - 16px);
-            overflow: auto;
-            scrollbar-width: thin;
+            overflow: hidden auto;
+            /* Without this the browser draws its own bar in place of the one below. */
+            scrollbar-color: auto;
+        }
+        .look-dialog.whole::-webkit-scrollbar {
+            width: 4px;
+        }
+        .look-dialog.whole::-webkit-scrollbar-thumb {
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+        }
+        .look-dialog.whole::-webkit-scrollbar-thumb:hover {
+            background: var(--secondary-text-color);
+        }
+        @supports not selector(::-webkit-scrollbar) {
+            .look-dialog.whole {
+                scrollbar-width: thin;
+                scrollbar-color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent) transparent;
+            }
         }
         .look-dialog.whole > * {
             flex: none;
@@ -2707,7 +2724,11 @@ var cardStyles = [
             flex-wrap: nowrap;
             height: 26px;
         }
-        .look-pill:disabled {
+        /* The program of the run under way, which can't be chosen. */
+        .look-pill.runs {
+            border-color: var(--run-info);
+            color: var(--run-info);
+            background: color-mix(in srgb, var(--run-info) 12%, transparent);
             cursor: default;
         }
 
@@ -2730,16 +2751,13 @@ var cardStyles = [
             gap: 12px;
             padding: 0 12px;
             border-radius: 12px;
-            --tone: var(--primary-color);
+            --tone: var(--run-info);
             background: color-mix(in srgb, var(--tone) 14%, transparent);
             --mdc-icon-size: 24px;
         }
         .banner > ha-icon {
             flex: none;
             color: var(--tone);
-        }
-        .banner.busy {
-            --tone: var(--run-info);
         }
         .banner.issue {
             --tone: var(--run-warning);
@@ -3194,11 +3212,11 @@ var cardStyles = [
                 color: var(--primary-text-color);
             }
             button.tile:hover,
-            .row:hover::after {
+            button.row:hover::after {
                 background: var(--run-hover);
             }
-            .look-pill:disabled:hover {
-                border-color: var(--divider-color);
+            .look-pill.runs:hover {
+                border-color: var(--run-info);
             }
             .action:hover {
                 background: color-mix(in srgb, var(--primary-text-color) 20%, transparent);
@@ -3680,10 +3698,9 @@ var RunCalendarCard = class extends PlannerCard {
     if (!before || !this.hass) {
       return true;
     }
-    for (const [id, { runCount }] of this.calendars) {
-      if (runCount && before.states[runCount] !== this.hass.states[runCount]) {
-        void this.read(id);
-      }
+    const runCount = this.calendars.get(this.open()?.entry_id ?? "")?.runCount;
+    if (runCount && before.states[runCount] !== this.hass.states[runCount]) {
+      this.readOpen();
     }
     return changed.size > 1 || before.locale !== this.hass.locale || before.config !== this.hass.config;
   }
@@ -3718,7 +3735,7 @@ var RunCalendarCard = class extends PlannerCard {
     }
   }
   // ---- Reading ----
-  /** The devices, and again the runs of those that have been looked at. */
+  /** The devices and the open one's runs. */
   async readAll() {
     if (!this.hass?.callWS || !this.isConnected) {
       return;
@@ -3727,16 +3744,15 @@ var RunCalendarCard = class extends PlannerCard {
     try {
       this.names = await this.hass.callWS({ type: `${DOMAIN}/devices`, unplanned: true });
       this.failed = false;
-      const read2 = this.names.filter((device) => this.calendars.has(device.entry_id));
       this.readOpen();
-      await Promise.all(read2.map((device) => this.read(device.entry_id)));
     } catch {
       this.failed = true;
     }
   }
+  /** A device opened again shows what was read of it earlier until the answer comes. */
   readOpen() {
     const id = this.open()?.entry_id;
-    if (id && !this.calendars.has(id)) {
+    if (id) {
       void this.read(id);
     }
   }
@@ -3800,9 +3816,10 @@ var RunCalendarCard = class extends PlannerCard {
     const [from, to] = this.span();
     const calendar = this.calendars.get(device.entry_id);
     const runs = calendar?.runs.filter((run) => run.day >= from && run.day < to) ?? [];
+    const drawn = this.period === "week" ? calendar?.runs.filter((run) => run.endDay >= from && run.day < to) ?? [] : runs;
     return b2`${this.header(device, from, to, calendar)} ${this.chooser(device)} ${this.periods()}
-        ${calendar && !calendar.runs.length ? this.chart("", nothingToShow("mdi:calendar-blank-outline", this.text("history.no_runs"), { middle: true })) : !calendar && this.failed ? this.chart("", problem("unavailable", this.text("history.unavailable"))) : this.period === "week" ? this.week(runs, from) : this.period === "month" ? this.month(runs, from, to) : this.year(runs, from)}
-        ${this.tiles(runs, [from, to], calendar)} ${calendar ? this.popup(runs, calendar) : A}`;
+        ${calendar && !calendar.runs.length ? this.chart("", nothingToShow("mdi:calendar-blank-outline", this.text("history.no_runs"), { middle: true })) : !calendar && this.failed ? this.chart("", problem("unavailable", this.text("history.unavailable"))) : this.period === "week" ? this.week(drawn, from) : this.period === "month" ? this.month(runs, from, to) : this.year(runs, from)}
+        ${this.tiles(runs, [from, to], calendar)} ${calendar ? this.popup(drawn, calendar) : A}`;
   }
   header(device, from, to, calendar) {
     const step = (by) => () => {
@@ -4006,12 +4023,14 @@ var RunCalendarCard = class extends PlannerCard {
     ];
     return b2`<div class="fits"><div class="tiles of-${tiles.length}">${tiles}</div></div>`;
   }
-  /** A tile with what goes around its number, a unit or a currency's sign, in a smaller text. */
+  /** A tile with what goes around its number, a unit or a currency's sign, in a smaller text. A minus is the number's. */
   tile(name, value, detail) {
-    const [, before = "", number = DASH, after = ""] = /^(\P{Nd}*)(.*\p{Nd})(.*)$/u.exec(value ?? "") ?? [];
+    const [, minus = "", before = "", number = DASH, after = ""] = /^([-−]?)(\P{Nd}*?)([-−]?\p{Nd}(?:.*\p{Nd})?)(.*)$/u.exec(value ?? "") ?? [];
     return b2`<div class="tile">
             <small title=${name}>${name}</small>
-            <b title=${value ?? A}>${before ? b2`<i>${before}</i>` : A}${number}${after ? b2`<i>${after}</i>` : A}</b>
+            <b title=${value ?? A}
+                >${minus}${before ? b2`<i>${before}</i>` : A}${number}${after ? b2`<i>${after}</i>` : A}</b
+            >
             <small class="detail" title=${detail ?? A}>${detail ?? DASH}</small>
         </div>`;
   }
@@ -4257,6 +4276,7 @@ var RunCycleCard = class extends PlannerCard {
       inner.setConfig({ ...config, devices: [name.entry_id] });
       inner.names = this.names;
       inner.devices = this.devices;
+      [inner.ranges, inner.starts] = [this.ranges, this.starts];
       inner.hass = this.hass;
       inner.toggleAttribute("in-dialog", true);
       this.inner = inner;
@@ -4266,7 +4286,10 @@ var RunCycleCard = class extends PlannerCard {
     };
     this.wholeClosed = () => {
       this.stopPlacing();
-      this.inner = void 0;
+      if (this.inner) {
+        [this.ranges, this.starts] = [this.inner.ranges, this.inner.starts];
+        this.inner = void 0;
+      }
       this.renderRoot.querySelector(".whole")?.replaceChildren();
       this.renderRoot.querySelector(".look-line")?.focus();
     };
@@ -4279,6 +4302,7 @@ var RunCycleCard = class extends PlannerCard {
       }
       if (!dialog.classList.contains("menu")) {
         placeDialog(dialog, card);
+        if (this.inner) this.inner.style.width = `calc(${dialog.style.width} - 2px)`;
         return;
       }
       const box = card.getBoundingClientRect();
@@ -4447,7 +4471,9 @@ var RunCycleCard = class extends PlannerCard {
     try {
       this.names = await this.hass.callWS({ type: `${DOMAIN}/devices` });
       this.failed = false;
-      await Promise.all(this.shown().map((device) => this.read(device.entry_id)));
+      const shown = this.shown();
+      this.devices = new Map([...this.devices].filter(([id]) => shown.some((device) => device.entry_id === id)));
+      await Promise.all(shown.map((device) => this.read(device.entry_id)));
     } catch {
       this.failed = true;
     }
@@ -4662,13 +4688,18 @@ var RunCycleCard = class extends PlannerCard {
   banner(kind, icon, title, detail, aside = A) {
     return b2`<div class="banner ${kind}">
             <ha-icon icon=${icon}></ha-icon>
-            <div class="banner-text"><b title=${title}>${title}</b><small>${detail}</small></div>
+            <div class="banner-text">
+                <b title=${title}>${title}</b><small title=${typeof detail === "string" ? detail : A}>${detail}</small>
+            </div>
             ${aside}
         </div>`;
   }
   tile(name, value, unit) {
     return b2`<div class="tile">
-            <small title=${name}>${name}</small><b>${value ?? DASH2}${value === void 0 ? A : b2` <i>${unit}</i>`}</b>
+            <small title=${name}>${name}</small
+            ><b title=${value === void 0 ? A : `${value} ${unit}`}
+                >${value ?? DASH2}${value === void 0 ? A : b2` <i>${unit}</i>`}</b
+            >
         </div>`;
   }
   resting(device) {
@@ -4680,17 +4711,20 @@ var RunCycleCard = class extends PlannerCard {
   advice(device, outlook) {
     const { program, start, cheapest, cost, costNow } = outlook;
     if (!program) {
+      const detail2 = device.runs_ignored ? "card.runs_ignored_detail" : device.runs ? "card.no_programs_detail" : "card.no_runs_detail";
       return b2`${this.banner(
         "",
         "mdi:tag-outline",
         this.text(device.runs_ignored ? "card.runs_ignored" : "card.no_programs"),
-        this.text(
-          device.runs_ignored ? "card.runs_ignored_detail" : device.runs ? "card.no_programs_detail" : "card.no_runs_detail"
-        )
+        // With runs, it says what an administrator can do.
+        device.runs && !this.admin() ? A : this.text(detail2)
       )}
                 <div class="tiles">
-                    ${!device.runs ? this.emptyTiles() : A}
-                    ${device.runs ? this.button(this.text("card.runs_and_programs"), this.text(device.runs_ignored ? "card.take_back" : "card.name_runs"), () => this.openHistory()) : A}
+                    ${device.runs && this.admin() ? this.button(
+        this.text("card.runs_and_programs"),
+        this.text(device.runs_ignored ? "card.take_back" : "card.name_runs"),
+        () => this.openHistory()
+      ) : this.emptyTiles()}
                 </div>`;
     }
     if (start === void 0) {
@@ -4780,13 +4814,13 @@ var RunCycleCard = class extends PlannerCard {
     const last = Math.max(end ?? now + HOUR, now + SLOT);
     const share = over ? 1 : end === void 0 ? 0 : clamp((now - start) / (end - start), 0, 1);
     const name = run.program_name ?? program?.name;
-    return b2`${name ? b2`<div class="look-pills"><button type="button" class="look-pill on" disabled title=${name}>${name}</button></div>` : A}
+    return b2`${name ? b2`<div class="look-pills"><span class="look-pill runs" title=${name}>${name}</span></div>` : A}
             <div class="advice ${name ? "" : "tall"}">
                 ${this.banner(
-      "busy",
+      "",
       "mdi:progress-clock",
       title,
-      shown ? b2`<span>${detail}</span><span title=${shown}>${shown}</span>` : detail,
+      shown ? b2`<span title=${detail}>${detail}</span><span title=${shown}>${shown}</span>` : detail,
       power && !this.narrow ? b2`<span class="power">${power}</span>` : A
     )}
                 <div class="tiles">
@@ -4966,7 +5000,10 @@ var RunCycleCard = class extends PlannerCard {
                 ${this.disc(name)}
                 <span class="row-text"><b title=${name.name}>${name.name}</b><small title=${sub}>${sub}</small></span>
                 ${smallCurve(curve)}
-                <span class="row-end"><b class=${warns ? "warns" : ""}>${main}</b><small>${small}</small></span>
+                <span class="row-end"
+                    ><b class=${warns ? "warns" : ""} title=${main || A}>${main}</b
+                    ><small title=${small || A}>${small}</small></span
+                >
             </button>
         </div>`;
   }
@@ -5042,7 +5079,7 @@ var RunCycleCard = class extends PlannerCard {
     }
     const { program, start, cost, problem: why } = this.outlook(device);
     if (!program) {
-      return device.runs ? warning(this.text(device.runs_ignored ? "row.runs_ignored" : "row.name_runs")) : { parts: [{ long: this.text("row.no_programs") }], state: "" };
+      return device.runs && this.admin() ? warning(this.text(device.runs_ignored ? "row.runs_ignored" : "row.name_runs")) : { parts: [{ long: this.text(device.runs_ignored ? "row.runs_ignored" : "row.no_programs") }], state: "" };
     }
     if (start === void 0) {
       return device.priced ? warning(this.text(`row.${why ?? "prices"}`)) : { parts: [{ long: this.text("row.prices") }], state: "" };
@@ -5145,7 +5182,7 @@ var RunCycleCard = class extends PlannerCard {
       "history",
       this.text("card.runs_and_programs"),
       b2`<div class="look-header">
-                    <span class="look-title">${name.name}</span
+                    <span class="look-title" title=${name.name}>${name.name}</span
                     >${this.iconButton("mdi:close", this.text("card.close"), this.closeDialog, "close")}
                 </div>
                 <div class="tabs" role="tablist">${tabs}</div>
@@ -5162,8 +5199,21 @@ var RunCycleCard = class extends PlannerCard {
   error() {
     return this.wrong ? b2`<div class="wrong" role="alert">${this.text(`history.${this.wrong}`)}</div>` : A;
   }
+  /** Whether the user may change the runs and the programs, which Home Assistant refuses from others. */
+  admin() {
+    return this.hass?.user?.is_admin !== false;
+  }
+  /** A run or a program, which opens its settings under it for those who may change them. */
+  historyRow(id, content, settings, ignored = false) {
+    const open = this.edited === id;
+    return b2`<div class="item ${ignored ? "ignored" : ""}">
+            ${this.admin() ? b2`<button type="button" class="row" aria-expanded=${open ? "true" : "false"} @click=${() => this.edit(id)}>
+                          ${content}
+                      </button>` : b2`<div class="row">${content}</div>`}
+            ${open ? b2`<div class="edit">${settings()}</div>` : A}
+        </div>`;
+  }
   pastRun(run, history, device) {
-    const open = this.edited === run.id;
     const start = Date.parse(run.start);
     const program = history.programs.find(({ id }) => id === run.program);
     const when = this.text("history.when", {
@@ -5173,73 +5223,70 @@ var RunCycleCard = class extends PlannerCard {
     const about = [when, this.duration(Date.parse(run.end) - start), ...run.ignored ? [this.text("history.ignored")] : []].join(", ");
     const cost = run.cost === null || !device ? "" : `${this.amount(run.cost * device.factor, device.factor)} ${device.unit}`;
     const energy = `${this.number(run.energy, 2)} kWh`;
+    const name = program?.name ?? (this.admin() ? this.text("history.name_run") : DASH2);
+    const amounts = [...cost ? [energy] : [], ...run.water === null ? [] : [this.litres(run.water)]].join(", ");
     const change = (changes) => this.change("change_run", { run_id: run.id, ...changes });
-    return b2`<div class="item ${run.ignored ? "ignored" : ""}">
-            <button type="button" class="row" aria-expanded=${open ? "true" : "false"} @click=${() => this.edit(run.id)}>
-                <span class="row-text"
-                    ><b class=${program || run.ignored ? "" : "warns"}>${program?.name ?? this.text("history.name_run")}</b
+    return this.historyRow(
+      run.id,
+      b2`<span class="row-text"
+                    ><b class=${program || run.ignored || !this.admin() ? "" : "warns"} title=${name}>${name}</b
                     ><small title=${about}>${about}</small></span
                 >
                 ${smallCurve(run.curve)}
-                <span class="row-end"
-                    ><b>${cost || energy}</b
-                    ><small>${[...cost ? [energy] : [], ...run.water === null ? [] : [this.litres(run.water)]].join(", ")}</small></span
-                >
-            </button>
-            ${open ? b2`<div class="edit">
-                          ${history.programs.length ? b2`<div class="look-pills">
-                                        ${history.programs.map(
-      ({ id, name }) => b2`<button
-                                                    type="button"
-                                                    class="look-pill ${id === run.program ? "on" : ""}"
-                                                    aria-pressed=${id === run.program ? "true" : "false"}
-                                                    @click=${() => change({ program: id === run.program ? null : id })}
-                                                >
-                                                    ${name}
-                                                </button>`
-    )}
-                                    </div>` : A}
-                          ${this.nameForm("", this.text("history.new_program"), (name) => change({ new_program: name }))} ${this.error()}
-                          <div class="actions">
-                              ${this.action(
-      run.ignored ? "mdi:undo" : "mdi:cancel",
-      this.text(run.ignored ? "history.take_back" : "history.ignore"),
-      () => change({ ignored: !run.ignored }),
-      { hint: this.text("history.ignore_hint") }
-    )}
-                              ${this.removing === run.id ? A : this.askRemoval(run.id, this.text("history.remove_run"))}
-                          </div>
-                          ${this.removing === run.id ? this.removal(
-      this.text("history.remove_run"),
-      this.removeRunHint(run, history),
-      () => this.change("remove_run", { run_id: run.id })
-    ) : A}
-                      </div>` : A}
-        </div>`;
+                <span class="row-end"><b>${cost || energy}</b><small title=${amounts || A}>${amounts}</small></span>`,
+      () => b2`${history.programs.length ? b2`<div class="look-pills">
+                                  ${history.programs.map(
+        ({ id, name: name2 }) => b2`<button
+                                              type="button"
+                                              class="look-pill ${id === run.program ? "on" : ""}"
+                                              aria-pressed=${id === run.program ? "true" : "false"}
+                                              @click=${() => change({ program: id === run.program ? null : id })}
+                                          >
+                                              ${name2}
+                                          </button>`
+      )}
+                              </div>` : A}
+                    ${this.nameForm("", this.text("history.new_program"), (name2) => change({ new_program: name2 }))} ${this.error()}
+                    <div class="actions">
+                        ${this.action(
+        run.ignored ? "mdi:undo" : "mdi:cancel",
+        this.text(run.ignored ? "history.take_back" : "history.ignore"),
+        () => change({ ignored: !run.ignored }),
+        { hint: this.text("history.ignore_hint") }
+      )}
+                        ${this.removing === run.id ? A : this.askRemoval(run.id, this.text("history.remove_run"))}
+                    </div>
+                    ${this.removing === run.id ? this.removal(
+        this.text("history.remove_run"),
+        this.removeRunHint(run, history),
+        () => this.change("remove_run", { run_id: run.id })
+      ) : A}`,
+      run.ignored
+    );
   }
   programRows(history, device) {
     return history.programs.map(({ id, name, runs, ignored }) => {
-      const open = this.edited === id;
       const curve = device?.programs.find((program) => program.id === id)?.curve ?? [];
       const count = runs === 1 ? this.text("history.run_count_one") : this.text("history.run_count", { count: String(runs) });
       const about = [...curve.length ? [this.duration(curve.length * MINUTE)] : [], count].join(", ");
       const energy = curve.length ? `${this.number(curve.reduce((sum2, part) => sum2 + part, 0) / 1e3, 2)} kWh` : "";
-      return b2`<div class="item">
-                <button type="button" class="row" aria-expanded=${open ? "true" : "false"} @click=${() => this.edit(id)}>
-                    <span class="row-text"><b title=${name}>${name}</b><small>${about}</small></span>
+      return this.historyRow(
+        id,
+        b2`<span class="row-text"><b title=${name}>${name}</b><small title=${about}>${about}</small></span>
                     ${smallCurve(curve)}
-                    <span class="row-end"><b>${energy}</b></span>
-                </button>
-                ${open ? b2`<div class="edit">
-                              ${this.nameForm(name, this.text("history.program_name"), (to) => this.change("rename_program", { program_id: id, name: to }))}
-                              ${this.error()}
-                              ${this.removing === id ? this.removal(
-        this.text("history.remove"),
-        this.removeProgramHint(runs + ignored),
-        () => this.change("remove_program", { program_id: id })
-      ) : b2`<div class="actions">${this.askRemoval(id, this.text("history.remove"))}</div>`}
-                          </div>` : A}
-            </div>`;
+                    <span class="row-end"><b>${energy}</b></span>`,
+        () => b2`${this.nameForm(
+          name,
+          this.text("history.program_name"),
+          (to) => this.change("rename_program", { program_id: id, name: to })
+        )}
+                    ${this.error()}
+                    ${this.removing === id ? this.removal(
+          this.text("history.remove"),
+          this.removeProgramHint(runs + ignored),
+          () => this.change("remove_program", { program_id: id })
+        ) : b2`<div class="actions">${this.askRemoval(id, this.text("history.remove"))}</div>`}`
+      );
     });
   }
   removeProgramHint(runs) {

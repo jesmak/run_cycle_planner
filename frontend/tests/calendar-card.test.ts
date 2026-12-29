@@ -104,7 +104,71 @@ it("reads only the open device's runs, and again when one is recorded", async ()
     expect(read()).toHaveLength(2);
     element.hass = { ...element.hass!, states: { "sensor.count": { state: "2" } } } as unknown as HomeAssistant;
     await settle();
-    expect(read()).toHaveLength(4);
+    expect(read()).toEqual(["washer", "dryer", "dryer"]);
+    vi.advanceTimersByTime(5 * 60_000);
+    await settle();
+    expect(read()).toEqual(["washer", "dryer", "dryer", "dryer"]);
+    // What has changed in the meantime is read when the device is opened again.
+    await click(".look-segment", 0);
+    expect(read().at(-1)).toBe("washer");
+});
+
+it("drops an answer that a later one has overtaken", async () => {
+    const { element, text, settle } = await card({ washer: [] });
+    const answers: ((data: CalendarData) => void)[] = [];
+    element.hass = { ...element.hass!, callWS: () => new Promise((resolve) => answers.push(resolve as never)) } as HomeAssistant;
+    const reading = element as unknown as { read: (id: string) => Promise<void> };
+    void reading.read("washer");
+    void reading.read("washer");
+    const data = (runs: CalendarRun[]) => ({ currency: "EUR", run_count: null, runs });
+    answers[1]!(data([run("2026-03-16T08:00", 30), run("2026-03-17T08:00", 30)]));
+    answers[0]!(data([run("2026-03-16T08:00", 30)]));
+    await settle();
+    expect(text(".tile b")[0]).toBe("2");
+});
+
+it("goes on in the next week with a run that began in the last one, which counts it", async () => {
+    // From Sunday 15 March 23:00 to Monday 1:00 in Helsinki.
+    const { all, click, text } = await card({ washer: [run("2026-03-15T21:00", 120)] }, { period: "week" });
+    expect(all(".mark").map((mark) => mark.getAttribute("style"))).toEqual([expect.stringContaining("width: max(4.17%, var(--dot))")]);
+    expect(text(".tile b")[0]).toBe("0");
+    await click(".mark");
+    expect(text(".look-tip b")).toEqual(["Sun, 3/15 at 23:00–01:00"]);
+    await click(".step button");
+    expect(all(".mark")).toHaveLength(1);
+    expect(text(".tile b")[0]).toBe("1");
+});
+
+it("puts runs on their days and tells their lengths over the change to summer time", async () => {
+    vi.setSystemTime(Date.parse("2026-03-31T10:00:00Z"));
+    // The clock goes from 3 to 4 during the first one.
+    const { all, text } = await card({ washer: [run("2026-03-29T00:30", 60), run("2026-03-29T21:30", 30)] });
+    expect(all(".mark").map((mark) => mark.getAttribute("aria-label"))).toEqual(["Sun, 3/29 at 02:30–04:30", "Mon, 3/30 at 00:30–01:00"]);
+    expect(text(".tile b")[1]).toBe("1.5 h");
+});
+
+it("has the number of a day's runs when they don't fit as dots", async () => {
+    const day = Array.from({ length: 11 }, (_, hour) => run(`2026-03-10T${String(hour + 6).padStart(2, "0")}:00`, 30));
+    const { text, click } = await card({ pump: day });
+    expect(text(".mark")).toEqual(["11"]);
+    await click(".mark");
+    expect(text(".look-tip b")).toEqual(["Tue, 3/10, 11 runs"]);
+});
+
+it("averages costs and water over the runs that have them", async () => {
+    const runs = [run("2026-03-16T08:00", 30, { water: 10 }), run("2026-03-17T08:00", 30, { cost: null })];
+    const { text } = await card({ washer: runs });
+    expect(text(".tile b").slice(2)).toEqual(["3.0 kWh", "20 c", "10 L"]);
+    expect(text(".tile .detail").slice(2)).toEqual(["1.50/run", "20 c/run", "10 L/run"]);
+});
+
+it("keeps the minus of a negative cost with its number", async () => {
+    const { text } = await card({ washer: [run("2026-03-17T08:00", 30, { cost: -0.05 })] });
+    expect(text(".tile b")[3]).toBe("-5.0 c");
+    expect(text(".tile b i")).not.toContain("-");
+    const dear = await card({ washer: [run("2026-03-17T08:00", 30, { cost: -1.5 })] });
+    expect(dear.text(".tile b")[3]).toBe("-€1.50");
+    expect(dear.text(".tile b i").at(-1)).toBe("€");
 });
 
 it("refuses an option it doesn't know", async () => {

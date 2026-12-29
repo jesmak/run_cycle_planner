@@ -5,8 +5,10 @@ electricity, and tells when starting it is cheapest.
 
 [![GitHub Release][releases-shield]][releases] [![GitHub Release Date][release-date-shield]][releases] [![Downloads][downloads-shield]][releases] [![Marketplace][marketplace-shield]][marketplace] [![License][license-shield]](LICENSE)
 
-<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/dashboard-light.png#gh-light-mode-only" width="1000" alt="A dashboard with two cards. On the first the dishwasher is cheapest to start in the night, with the cost, the cost if started now and the saving, its load curve over the coming prices, and the washing machine and the dryer listed below. On the second the dishwasher is running, with the time it is ready, the cost so far and of the whole run">
-<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/dashboard-dark.png#gh-dark-mode-only" width="1000" alt="A dashboard with two cards. On the first the dishwasher is cheapest to start in the night, with the cost, the cost if started now and the saving, its load curve over the coming prices, and the washing machine and the dryer listed below. On the second the dishwasher is running, with the time it is ready, the cost so far and of the whole run">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/dashboard-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/dashboard-light.png" width="1000" alt="A dashboard with two cards. On the first the dishwasher is cheapest to start in the night, with the cost, the cost if started now and the saving, its load curve over the coming prices, and the washing machine and the dryer listed below. On the second the dishwasher is running, with the time it is ready, the cost so far and of the whole run">
+</picture>
 
 The data in the pictures is made up.
 
@@ -129,7 +131,7 @@ Removing a program leaves its runs in the list without a name. A program the dev
 A run can also be removed for good, such as a short test. A program whose only run is removed goes with it.
 
 The totals count every run, ignored and removed ones included, as the energy was used all the same. All other runs are
-kept, but only the latest 200 are listed and have their curves.
+kept, and the calendar card shows every one of them. Runs and programs lists the latest 200.
 
 ## Entities
 
@@ -182,10 +184,14 @@ action fails with an explanation when there is no answer, such as when the progr
 
 ## Run cycle card
 
-<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-planned-light.png#gh-light-mode-only" width="400" alt="The card advising when to start the dishwasher, with the cost, the cost now and the saving, the load curve over the coming prices, a slider for the time, and the washing machine and the dryer below">
-<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-planned-dark.png#gh-dark-mode-only" width="400" alt="The card advising when to start the dishwasher, with the cost, the cost now and the saving, the load curve over the coming prices, a slider for the time, and the washing machine and the dryer below">
-<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-running-light.png#gh-light-mode-only" width="400" alt="The card while the washing machine runs, with the time it is ready, the cost so far and of the whole run, the energy, the load curve with the present moment on it, and a progress bar">
-<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-running-dark.png#gh-dark-mode-only" width="400" alt="The card while the washing machine runs, with the time it is ready, the cost so far and of the whole run, the energy, the load curve with the present moment on it, and a progress bar">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-planned-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-planned-light.png" width="400" alt="The card advising when to start the dishwasher, with the cost, the cost now and the saving, the load curve over the coming prices, a slider for the time, and the washing machine and the dryer below">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-running-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-running-light.png" width="400" alt="The card while the washing machine runs, with the time it is ready, the cost so far and of the whole run, the energy, the load curve with the present moment on it, and a progress bar">
+</picture>
 
 The card shows one device at a time, with the rest in a list below it, as icons at the top or in a menu in the title. The
 list tells each one's cheapest start, or that it is running.
@@ -203,16 +209,21 @@ While the device runs, the card shows when it is ready, the power it is using, w
 of it will cost. With the entities set in the device's settings it also shows what the device is doing and the water
 used so far. The icon of a warning that is on is in the title, and pressing it opens the entity.
 
-The clock button opens the runs and the programs, where runs are named, ignored and removed, and programs renamed and removed.
+The clock button opens the runs and the programs, where runs are named, ignored and removed, and programs renamed and
+removed. Only an administrator can change them.
 
-<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-runs-light.png#gh-light-mode-only" width="500" alt="The dishwasher's runs, each with its program, time, length, small load curve, cost and energy. One has no name yet, and an ignored one is greyed">
-<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-runs-dark.png#gh-dark-mode-only" width="500" alt="The dishwasher's runs, each with its program, time, length, small load curve, cost and energy. One has no name yet, and an ignored one is greyed">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-runs-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-runs-light.png" width="500" alt="The dishwasher's runs, each with its program, time, length, small load curve, cost and energy. One has no name yet, and an ignored one is greyed">
+</picture>
 
 `layout: line` is one device in one row, with its cheapest start and cost, or when its run is ready. Pressing it opens the
-whole card in a dialog.
+whole card in a dialog. A start set by hand there shows in the row too.
 
-<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-line-light.png#gh-light-mode-only" width="450" alt="The card as one row, with the dishwasher's cheapest start and what it costs">
-<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-line-dark.png#gh-dark-mode-only" width="450" alt="The card as one row, with the dishwasher's cheapest start and what it costs">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-line-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-cycle-line-light.png" width="450" alt="The card as one row, with the dishwasher's cheapest start and what it costs">
+</picture>
 
 ### Card options
 
@@ -228,7 +239,7 @@ whatever the devices are doing.
 | `devices`    | list   | The devices to show, as the ids of their entries. The editor lists them by name. A line takes one                                                                                           | all, or the first one on a line |
 | `selector`   | string | How the device is chosen. `list` is a list below the chart, `segments` icons at the top and `menu` a menu in the title. More than eight devices don't fit as icons, and are shown as a list | `list`                          |
 | `list_rows`  | number | The greatest height of the list, in rows of a sections view. A longer list scrolls                                                                                                          | every device                    |
-| `chart_rows` | number | The height of the chart, in rows                                                                                                                                                            | `2`                             |
+| `chart_rows` | number | The height of the chart, in rows, from 1 to 4                                                                                                                                               | `2`                             |
 | `price_low`  | number | A price below this is cheap, and drawn in green                                                                                                                                             |                                 |
 | `price_high` | number | A price from this up is expensive, and drawn in red                                                                                                                                         |                                 |
 
@@ -237,10 +248,14 @@ Without them the colors go from green to red between the cheapest and the most e
 
 ## Run calendar card
 
-<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-calendar-month-light.png#gh-light-mode-only" width="400" alt="The washing machine's February as a calendar with a dot for each run, a popup with one run's program, duration, energy, cost and water, and the month's totals below">
-<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-calendar-month-dark.png#gh-dark-mode-only" width="400" alt="The washing machine's February as a calendar with a dot for each run, a popup with one run's program, duration, energy, cost and water, and the month's totals below">
-<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-calendar-year-light.png#gh-light-mode-only" width="400" alt="The washing machine's year with a square for each day, stronger in color the more runs it had, a popup listing one day's four runs, and the year's totals below">
-<img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-calendar-year-dark.png#gh-dark-mode-only" width="400" alt="The washing machine's year with a square for each day, stronger in color the more runs it had, a popup listing one day's four runs, and the year's totals below">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-calendar-month-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-calendar-month-light.png" width="400" alt="The washing machine's February as a calendar with a dot for each run, a popup with one run's program, duration, energy, cost and water, and the month's totals below">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-calendar-year-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/run_cycle_planner/main/docs/images/run-calendar-year-light.png" width="400" alt="The washing machine's year with a square for each day, stronger in color the more runs it had, a popup listing one day's four runs, and the year's totals below">
+</picture>
 
 The card shows every recorded run of one device at a time, for a week, a month or a year. It has all of the integration's
 devices, those that are only followed too.

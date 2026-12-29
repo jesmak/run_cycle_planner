@@ -160,10 +160,9 @@ export class RunCalendarCard extends PlannerCard {
         if (!before || !this.hass) {
             return true;
         }
-        for (const [id, { runCount }] of this.calendars) {
-            if (runCount && before.states[runCount] !== this.hass.states[runCount]) {
-                void this.read(id);
-            }
+        const runCount = this.calendars.get(this.open()?.entry_id ?? "")?.runCount;
+        if (runCount && before.states[runCount] !== this.hass.states[runCount]) {
+            this.readOpen();
         }
         return changed.size > 1 || before.locale !== this.hass.locale || before.config !== this.hass.config;
     }
@@ -204,7 +203,7 @@ export class RunCalendarCard extends PlannerCard {
 
     // ---- Reading ----
 
-    /** The devices, and again the runs of those that have been looked at. */
+    /** The devices and the open one's runs. */
     private async readAll(): Promise<void> {
         if (!this.hass?.callWS || !this.isConnected) {
             return;
@@ -213,18 +212,17 @@ export class RunCalendarCard extends PlannerCard {
         try {
             this.names = await this.hass.callWS<DeviceName[]>({ type: `${DOMAIN}/devices`, unplanned: true });
             this.failed = false;
-            const read = this.names.filter((device) => this.calendars.has(device.entry_id));
             this.readOpen();
-            await Promise.all(read.map((device) => this.read(device.entry_id)));
         } catch {
             // What was read earlier stays in view over a passing failure, such as a restart.
             this.failed = true;
         }
     }
 
+    /** A device opened again shows what was read of it earlier until the answer comes. */
     private readOpen(): void {
         const id = this.open()?.entry_id;
-        if (id && !this.calendars.has(id)) {
+        if (id) {
             void this.read(id);
         }
     }
@@ -301,6 +299,8 @@ export class RunCalendarCard extends PlannerCard {
         const [from, to] = this.span();
         const calendar = this.calendars.get(device.entry_id);
         const runs = calendar?.runs.filter((run) => run.day >= from && run.day < to) ?? [];
+        // A week also has the rest of a run that began before it, which the tiles leave to the week it began in.
+        const drawn = this.period === "week" ? (calendar?.runs.filter((run) => run.endDay >= from && run.day < to) ?? []) : runs;
         return html`${this.header(device, from, to, calendar)} ${this.chooser(device)} ${this.periods()}
         ${
             calendar && !calendar.runs.length
@@ -308,12 +308,12 @@ export class RunCalendarCard extends PlannerCard {
                 : !calendar && this.failed
                   ? this.chart("", problem("unavailable", this.text("history.unavailable")))
                   : this.period === "week"
-                    ? this.week(runs, from)
+                    ? this.week(drawn, from)
                     : this.period === "month"
                       ? this.month(runs, from, to)
                       : this.year(runs, from)
         }
-        ${this.tiles(runs, [from, to], calendar)} ${calendar ? this.popup(runs, calendar) : nothing}`;
+        ${this.tiles(runs, [from, to], calendar)} ${calendar ? this.popup(drawn, calendar) : nothing}`;
     }
 
     private header(device: DeviceName, from: number, to: number, calendar?: Calendar): TemplateResult {
@@ -541,12 +541,15 @@ export class RunCalendarCard extends PlannerCard {
         return html`<div class="fits"><div class="tiles of-${tiles.length}">${tiles}</div></div>`;
     }
 
-    /** A tile with what goes around its number, a unit or a currency's sign, in a smaller text. */
+    /** A tile with what goes around its number, a unit or a currency's sign, in a smaller text. A minus is the number's. */
     private tile(name: string, value?: string, detail?: string): TemplateResult {
-        const [, before = "", number = DASH, after = ""] = /^(\P{Nd}*)(.*\p{Nd})(.*)$/u.exec(value ?? "") ?? [];
+        const [, minus = "", before = "", number = DASH, after = ""] =
+            /^([-−]?)(\P{Nd}*?)([-−]?\p{Nd}(?:.*\p{Nd})?)(.*)$/u.exec(value ?? "") ?? [];
         return html`<div class="tile">
             <small title=${name}>${name}</small>
-            <b title=${value ?? nothing}>${before ? html`<i>${before}</i>` : nothing}${number}${after ? html`<i>${after}</i>` : nothing}</b>
+            <b title=${value ?? nothing}
+                >${minus}${before ? html`<i>${before}</i>` : nothing}${number}${after ? html`<i>${after}</i>` : nothing}</b
+            >
             <small class="detail" title=${detail ?? nothing}>${detail ?? DASH}</small>
         </div>`;
     }
